@@ -5,17 +5,8 @@ from .runner import EpisodeResult
 
 
 def compute_episode_metrics(result: EpisodeResult, reward_target: float) -> dict:
-    """Compute per-episode metrics from an EpisodeResult.
-
-    Primary metric: time-averaged mass error = mean_t(|M_t - tau|) for each batch element.
-
-    Args:
-        result: EpisodeResult from run_episode.
-        reward_target: The target mass value (tau).
-
-    Returns:
-        dict with arrays of shape (B,) for per-element metrics and scalar aggregates.
-    """
+    """Per-episode metrics from an EpisodeResult; primary metric is the
+    time-averaged mass error mean_t(|M_t - reward_target|) per batch element."""
     # mass_trajectory: (T, B)
     mass_error_per_step = np.abs(result.mass_trajectory - reward_target)  # (T, B)
     time_avg_mass_error = mass_error_per_step.mean(axis=0)  # (B,)

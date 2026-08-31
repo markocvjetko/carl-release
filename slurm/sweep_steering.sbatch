@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=sweep_velocity
+#SBATCH --job-name=sweep_steering
 #SBATCH --account=imi@v100
 #SBATCH --partition=gpu_p13
 #SBATCH --gres=gpu:1
@@ -8,8 +8,8 @@
 #SBATCH --hint=nomultithread
 #SBATCH --time=18:59:00
 #SBATCH --array=0-7
-#SBATCH --output=/lustre/fsn1/projects/rech/imi/uix29qp/rlca/experiments/logs/sweep_velocity_%a.out
-#SBATCH --error=/lustre/fsn1/projects/rech/imi/uix29qp/rlca/experiments/logs/sweep_velocity_%a.err
+#SBATCH --output=/lustre/fsn1/projects/rech/imi/uix29qp/rlca/experiments/logs/sweep_steering_%a.out
+#SBATCH --error=/lustre/fsn1/projects/rech/imi/uix29qp/rlca/experiments/logs/sweep_steering_%a.err
 
 # ── Environment ──────────────────────────────────────────────────────
 module purge
@@ -24,7 +24,7 @@ export RLCA_EXPERIMENTS_DIR="/lustre/fsn1/projects/rech/imi/uix29qp/rlca/experim
 mkdir -p "${RLCA_EXPERIMENTS_DIR}/logs"
 
 # ── Sweep configuration ─────────────────────────────────────────────
-STUDY_NAME="velocity_sweep_v1"
+STUDY_NAME="steering_sweep_v1"
 N_TRIALS=10  # per worker; total = 8 workers × 10 = 80 trials
 
 # Soliton data lives in $RLCA_DATA_DIR/solitons_R18/
@@ -32,6 +32,6 @@ N_TRIALS=10  # per worker; total = 8 workers × 10 = 80 trials
 
 # Journal path and output_dir are resolved by Python via paths.py
 # using RLCA_EXPERIMENTS_DIR. No need to pass them explicitly.
-python -m rlca.sweep.sweep_velocity \
+python -m rlca.sweep.sweep_steering \
     --study_name "$STUDY_NAME" \
     --n_trials "$N_TRIALS"

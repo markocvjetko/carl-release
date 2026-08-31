@@ -1,8 +1,5 @@
 """
-Unified visualization palette for the mass, velocity, and maze demos.
-
-A grayscale colormap carries the scalar state field; saturated accents
-carry the categorical add/remove polarity.
+Unified visualization palette for the mass, steering, and maze demos.
 
 - State scalar:   gray  (0 = black, 1 = white)
 - Q-values:       coolwarm  (signed -> diverging)

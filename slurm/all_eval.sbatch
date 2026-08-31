@@ -9,7 +9,7 @@
 # One task per (policy, eval) pair across BOTH manifests.
 # Update --array whenever you add/remove evals or policies in either manifest.
 # Quick check: bash slurm/all_eval.sbatch --list  (calls the dispatcher in dry-run)
-# Current: mass (46) + velocity (1) = 47 tasks -> indices 0..46
+# Current: mass (46) + steering (1) = 47 tasks -> indices 0..46
 #SBATCH --array=0-46
 #SBATCH --output=/lustre/fsn1/projects/rech/imi/uix29qp/rlca/experiments/all-eval/logs/eval_%A_%a.out
 #SBATCH --error=/lustre/fsn1/projects/rech/imi/uix29qp/rlca/experiments/all-eval/logs/eval_%A_%a.err
@@ -38,7 +38,7 @@ OUTPUT_ROOT="${OUTPUT_ROOT:-${RLCA_EXPERIMENTS_DIR}/all-eval/results}"
 # tasks to the global SLURM array. Add maze/etc. by appending more entries.
 MANIFESTS=(
     "${PROJECT_ROOT}/rlca/eval/manifests/mass_multi_eval.yaml"
-    "${PROJECT_ROOT}/rlca/eval/manifests/velocity_multi_eval.yaml"
+    "${PROJECT_ROOT}/rlca/eval/manifests/steering_multi_eval.yaml"
 )
 
 mkdir -p "${RLCA_EXPERIMENTS_DIR}/all-eval/logs"

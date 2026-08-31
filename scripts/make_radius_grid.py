@@ -1,15 +1,7 @@
 #!/usr/bin/env python3
-"""Render a grid video from one R_<radius> folder under unseen_radii/videos.
-
-Each cell shows one rule. We pick rules that have BOTH ``..._episode.gif`` and
-``..._soliton.gif`` and tile them into a square grid (default 4x4).
-
-Usage:
-    python3 make_radius_grid.py \
-        --radius-dir .../unseen_radii/videos/R_8 \
-        --vtype episode \
-        --out viz/unseen_radii_R8_grid_episode_4x4.mp4
-"""
+"""Render a square grid video from one R_<radius> folder under
+unseen_radii/videos, one cell per rule that has both an episode and a
+soliton GIF."""
 import argparse
 import math
 import re

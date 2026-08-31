@@ -1,18 +1,6 @@
 #!/usr/bin/env python3
-"""Render one steering-episode GIF per soliton in the data dir.
-
-Unlike eval_velocity (which samples a handful of random episodes per
-generalisation cell), this runs a single batch_size=1 episode for *every*
-soliton in `--soliton_data_dir` and saves a GIF named by the soliton. Each
-frame is produced by the velocity env's own render(), so it includes the
-target-direction arrow (orange), current-movement arrow (light blue), and
-the add/remove action markers.
-
-Usage:
-    python -m scripts.render_per_soliton_steering \
-        --config <run>/config.yaml --checkpoint <run>/models/model_step_800000.pth \
-        --output_dir viz/soliton_steering_per_soliton
-"""
+"""Render one steering-episode GIF per soliton in --soliton_data_dir, unlike
+eval_steering which only samples a handful of episodes per generalisation cell."""
 
 import argparse
 import os
@@ -20,11 +8,11 @@ import os
 import numpy as np
 import torch
 
-from rlca.environment.lenia.lenia_env_time_velocity_v3 import LeniaEnvTimeVelocityV3
+from rlca.environment.lenia.lenia_env_steering import LeniaSteeringEnv
 from rlca.environment.utils.wrappers import FrameStack
 from rlca.utils.soliton_param_sampler import SolitonParamSampler
 from rlca.eval.lib.gif_utils import frames_to_gif
-from rlca.eval.eval_velocity import _load_run, _build_q_network
+from rlca.eval.eval_steering import _load_run, _build_q_network
 
 
 class _FixedSoliton(SolitonParamSampler):
@@ -65,7 +53,7 @@ def main():
     n_solitons = len(sampler.entries)
     print(f"Rendering {n_solitons} solitons from {data_dir}")
 
-    base_env = LeniaEnvTimeVelocityV3(
+    base_env = LeniaSteeringEnv(
         automaton, batch_size=1, max_steps=cfg.env.max_steps,
         action_radius=cfg.env.action_radius,
         action_value=list(cfg.env.action_value),

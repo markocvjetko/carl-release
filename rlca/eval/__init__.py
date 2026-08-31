@@ -1,1 +1,1 @@
-"""Evaluation framework for trained policies (mass, velocity, ...)."""
+"""Evaluation framework for trained policies (mass, steering, ...)."""

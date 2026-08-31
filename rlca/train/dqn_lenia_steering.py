@@ -1,51 +1,48 @@
 """
-DQN training script for LeniaEnvTimeVelocityV3.
-
-Train an agent to move the Lenia creature's center of mass along
-a random per-episode direction using directional velocity reward.
+Double-DQN training script for LeniaSteeringEnv.
 """
 
-import os
 import argparse
+import glob as globmod
+import os
 import random
 import time
 import zipfile
-import glob as globmod
 
+import matplotlib.pyplot as plt
 import numpy as np
 import torch
 import torch.nn as nn
-from rlca.utils import paths
 import torch.nn.functional as F
 import torch.optim as optim
-from torch.utils.tensorboard import SummaryWriter
 from omegaconf import OmegaConf
+from torch.utils.tensorboard import SummaryWriter
 
-from rlca.automata import Lenia, BatchedLeniaParams
-from rlca.environment.lenia.lenia_env_time_velocity_v3 import LeniaEnvTimeVelocityV3
-from rlca.environment.utils.wrappers import RecordEpisodeStats, RecordVideoWrapper, FrameStack
-from rlca.train.utils.replay_buffer_og import DictReplayBuffer
-from rlca.train.utils.replay_buffer_her import DictReplayBufferHER, VelocityHERStrategy
+from rlca.automata import BatchedLeniaParams, Lenia
+from rlca.environment.lenia.lenia_env_steering import LeniaSteeringEnv
+from rlca.environment.utils.wrappers import (
+    FrameStack,
+    RecordEpisodeStats,
+    RecordVideoWrapper,
+)
 from rlca.nn.conditioned_unet import ConditionedUnet
-
-import matplotlib.pyplot as plt
-
+from rlca.train.utils.replay_buffer import DictReplayBuffer
+from rlca.utils import paths
 
 # Default configuration - can be overridden by YAML file and CLI args
 DEFAULT_CONFIG = {
-    "exp_name": "velocity_v3",
+    "exp_name": "steering",
     "seed": 1,
     "torch_deterministic": False,
     "cuda": True,
     "dtype": "float32",
     "use_wandb": True,
     "wandb_mode": "online",
-    "wandb_project_name": "dqn_lenia_velocity",
+    "wandb_project_name": "dqn_lenia_steering",
     "wandb_entity": None,
     "wandb_group": "1",
     "save_model": True,
     "output_dir": None,
-
     "lenia": {
         "board_size": [115, 115],
         "dt": 0.1,
@@ -53,15 +50,16 @@ DEFAULT_CONFIG = {
         "m": 0.135,
         "s": 0.009,
         "betas": [1.0, 0.5, 0.4],
-        "soliton_data_dir": str(paths.DATA_DIR / "solitons_R18"),  # path to directory of .npz soliton files
+        "soliton_data_dir": str(
+            paths.DATA_DIR / "solitons_R18"
+        ),  # path to directory of .npz soliton files
         "holdout_solitons": None,  # optional list of soliton .npz stems to hold out from training
     },
-
     "env": {
         "max_steps": 200,
         "num_envs": 8,
         "action_radius": 7,
-        "action_value": [0.3, -0.3,0.0],
+        "action_value": [0.3, -0.3, 0.0],
         "action_cost_range": [0.0, 5.0],
         "action_cost_changes": False,
         "window_size": 4,
@@ -70,15 +68,13 @@ DEFAULT_CONFIG = {
         "frame_stack": 4,
         "allowed_quadrants": None,  # optional list from {TL,TR,BL,BR}; None = full circle
     },
-
     "model": {
         "encoder_channels": [16, 32, 64],
-        "conditioning_dim": 3,      #this should be inferred from the environment
+        "conditioning_dim": 3,  # this should be inferred from the environment
         "bottleneck_channels": 128,
         "film_simple": False,
         "film_dim": 64,
     },
-
     "training": {
         "total_timesteps": 1000000,
         "learning_rate": 0.000103,
@@ -90,14 +86,12 @@ DEFAULT_CONFIG = {
         "batch_size": 128,
         "start_e": 1.0,
         "end_e": 0.01,
-        "exploration_fraction": 0.3,   
+        "exploration_fraction": 0.3,
         "learning_starts": 10000,
         "train_frequency": 8,
         "eval_frequency": 50000,
-        "eval_action_costs": None, #if none, the eval costs are np.linspace(action_cost_range[0], action_cost_range[1], 5)
+        "eval_action_costs": None,  # if none, the eval costs are np.linspace(action_cost_range[0], action_cost_range[1], 5)
         "max_grad_norm": 10.0,
-        "use_her": False,
-        "her_ratio": 0.8,
     },
 }
 
@@ -128,15 +122,20 @@ def evaluate(
     if cfg.training.eval_action_costs is not None:
         action_costs = list(cfg.training.eval_action_costs)
     else:
-        action_costs = np.linspace(cfg.env.action_cost_range[0], cfg.env.action_cost_range[1], 5)
+        action_costs = np.linspace(
+            cfg.env.action_cost_range[0], cfg.env.action_cost_range[1], 5
+        )
         action_costs = [float(x) for x in action_costs]
     n_eval_episodes = 1  # Episodes per action cost setting
 
     # Create eval environment (mirrors training distribution: same allowed
     # quadrants and same param_sampler split)
-    allowed_quadrants = OmegaConf.to_container(cfg.env.allowed_quadrants, resolve=True) \
-        if cfg.env.get("allowed_quadrants") is not None else None
-    base_env = LeniaEnvTimeVelocityV3(
+    allowed_quadrants = (
+        OmegaConf.to_container(cfg.env.allowed_quadrants, resolve=True)
+        if cfg.env.get("allowed_quadrants") is not None
+        else None
+    )
+    base_env = LeniaSteeringEnv(
         automaton,
         max_steps=cfg.env.max_steps,
         batch_size=cfg.env.num_envs,
@@ -157,6 +156,7 @@ def evaluate(
     wandb_run = None
     if cfg.use_wandb:
         import wandb
+
         wandb_run = wandb
 
     video_wrapper = RecordVideoWrapper(
@@ -173,9 +173,15 @@ def evaluate(
 
     # Prepare figures
     n_cols = len(action_costs)
-    fig_returns, axes_returns = plt.subplots(1, n_cols, figsize=(5 * n_cols, 4), constrained_layout=True)
-    fig_velocity, axes_velocity = plt.subplots(1, n_cols, figsize=(5 * n_cols, 4), constrained_layout=True)
-    fig_mass, axes_mass = plt.subplots(1, n_cols, figsize=(5 * n_cols, 4), constrained_layout=True)
+    fig_returns, axes_returns = plt.subplots(
+        1, n_cols, figsize=(5 * n_cols, 4), constrained_layout=True
+    )
+    fig_velocity, axes_velocity = plt.subplots(
+        1, n_cols, figsize=(5 * n_cols, 4), constrained_layout=True
+    )
+    fig_mass, axes_mass = plt.subplots(
+        1, n_cols, figsize=(5 * n_cols, 4), constrained_layout=True
+    )
 
     if n_cols == 1:
         axes_returns = [axes_returns]
@@ -222,15 +228,25 @@ def evaluate(
 
                 # Track mass penalty component
                 if "reward" in infos and "mass_penalty" in infos["reward"]:
-                    episode_mass_penalties.append(infos["reward"]["mass_penalty"].clone())
+                    episode_mass_penalties.append(
+                        infos["reward"]["mass_penalty"].clone()
+                    )
 
                 # Detach tensors for reward component plotting
-                episode_infos.append({
-                    "reward": {k: v.detach().cpu() if torch.is_tensor(v) else v
-                               for k, v in infos["reward"].items()},
-                    "current_mass": infos["current_mass"].detach().cpu() if "current_mass" in infos else None,
-                    "target_mass": infos["target_mass"].detach().cpu() if "target_mass" in infos else None,
-                })
+                episode_infos.append(
+                    {
+                        "reward": {
+                            k: v.detach().cpu() if torch.is_tensor(v) else v
+                            for k, v in infos["reward"].items()
+                        },
+                        "current_mass": infos["current_mass"].detach().cpu()
+                        if "current_mass" in infos
+                        else None,
+                        "target_mass": infos["target_mass"].detach().cpu()
+                        if "target_mass" in infos
+                        else None,
+                    }
+                )
 
                 if dones.any():
                     done = True
@@ -240,23 +256,33 @@ def evaluate(
             if episode_velocities:
                 all_velocities.append(torch.stack(episode_velocities).cpu().numpy())
             if episode_mass_penalties:
-                all_mass_penalties.append(torch.stack(episode_mass_penalties).cpu().numpy())
+                all_mass_penalties.append(
+                    torch.stack(episode_mass_penalties).cpu().numpy()
+                )
 
             # Plot per-episode reward breakdown (first batch element)
             if episode_infos:
                 comp_path = os.path.join(
-                    eval_video_folder, f"reward_components_step_{global_step}_ac_{ac}_ep_{ep}.png"
+                    eval_video_folder,
+                    f"reward_components_step_{global_step}_ac_{ac}_ep_{ep}.png",
                 )
                 fig_comp = plot_episode_reward_components(
-                    episode_infos, batch_idx=0,
+                    episode_infos,
+                    batch_idx=0,
                     title_prefix=f"Step {global_step}, AC={ac}, Ep {ep} — ",
                     save_path=comp_path,
                 )
                 if cfg.use_wandb:
                     import wandb
-                    wandb.log({
-                        f"eval/reward_components_ac{ac}_ep{ep}": wandb.Image(fig_comp),
-                    }, step=global_step)
+
+                    wandb.log(
+                        {
+                            f"eval/reward_components_ac{ac}_ep{ep}": wandb.Image(
+                                fig_comp
+                            ),
+                        },
+                        step=global_step,
+                    )
                 plt.close(fig_comp)
 
         # Log final return
@@ -275,7 +301,11 @@ def evaluate(
             ax = axes_returns[c_idx]
             ax.plot(steps, mean_returns, label="Mean Return", color="blue")
             ax.fill_between(
-                steps, mean_returns - std_returns, mean_returns + std_returns, color="blue", alpha=0.2
+                steps,
+                mean_returns - std_returns,
+                mean_returns + std_returns,
+                color="blue",
+                alpha=0.2,
             )
             ax.set_title(f"AC={ac}")
             ax.set_xlabel("Timestep")
@@ -293,7 +323,9 @@ def evaluate(
 
             ax = axes_velocity[c_idx]
             ax.plot(steps, mean_vel, label="Mean Velocity Reward", color="green")
-            ax.fill_between(steps, mean_vel - std_vel, mean_vel + std_vel, color="green", alpha=0.2)
+            ax.fill_between(
+                steps, mean_vel - std_vel, mean_vel + std_vel, color="green", alpha=0.2
+            )
             ax.axhline(0, color="gray", linestyle="--", linewidth=0.5)
             ax.set_title(f"AC={ac}")
             ax.set_xlabel("Timestep")
@@ -311,7 +343,13 @@ def evaluate(
 
             ax = axes_mass[c_idx]
             ax.plot(steps, mean_mass, label="Mean Mass Penalty", color="red")
-            ax.fill_between(steps, mean_mass - std_mass, mean_mass + std_mass, color="red", alpha=0.2)
+            ax.fill_between(
+                steps,
+                mean_mass - std_mass,
+                mean_mass + std_mass,
+                color="red",
+                alpha=0.2,
+            )
             ax.axhline(0, color="gray", linestyle="--", linewidth=0.5)
             ax.set_title(f"AC={ac}")
             ax.set_xlabel("Timestep")
@@ -330,6 +368,7 @@ def evaluate(
     # Log figures to WandB
     if cfg.use_wandb:
         import wandb
+
         wandb.log(
             {
                 "eval/returns_over_time": wandb.Image(fig_returns),
@@ -345,18 +384,12 @@ def evaluate(
     q_network.train()
 
 
-def plot_episode_reward_components(infos_list, batch_idx=0, title_prefix="", save_path=None):
+def plot_episode_reward_components(
+    infos_list, batch_idx=0, title_prefix="", save_path=None
+):
     """
-    Visualize per-step reward components for a single episode.
-
-    Args:
-        infos_list: List of info dicts returned by env.step(), one per timestep.
-        batch_idx: Which batch element to plot (default 0).
-        title_prefix: Optional prefix for the figure title.
-        save_path: If provided, save figure to this path instead of showing.
-
-    Returns:
-        matplotlib Figure.
+    Plot per-step reward components for one episode (batch_idx) from the
+    per-timestep info dicts returned by env.step(). Returns the Figure.
     """
     velocities, mass_penalties, action_costs, totals = [], [], [], []
     cos_sims, masses, target_masses = [], [], []
@@ -431,8 +464,13 @@ def plot_episode_reward_components(infos_list, batch_idx=0, title_prefix="", sav
     if masses:
         ax.plot(steps, masses, label="Current Mass", color="blue", linewidth=1.5)
         if target_masses:
-            ax.axhline(target_masses[0], color="red", linestyle="--",
-                        linewidth=1.5, label=f"Target ({target_masses[0]:.1f})")
+            ax.axhline(
+                target_masses[0],
+                color="red",
+                linestyle="--",
+                linewidth=1.5,
+                label=f"Target ({target_masses[0]:.1f})",
+            )
         ax.set_title("Mass Over Time")
         ax.legend(fontsize=8)
     else:
@@ -454,19 +492,12 @@ def linear_schedule(start_e: float, end_e: float, duration: int, t: int):
 
 
 def train(cfg) -> dict:
-    """
-    Train DQN agent on LeniaEnvTimeVelocityV3.
-
-    Args:
-        cfg: OmegaConf config (matches DEFAULT_CONFIG structure).
-
-    Returns:
-        dict with keys: 'avg_return', 'final_avg_return'.
-    """
+    """Train Double-DQN agent on LeniaSteeringEnv; returns dict with
+    'avg_return' and 'final_avg_return'."""
     import randomname
 
     random_tag = randomname.get_name()
-    run_name = f"dqn_lenia_velocity__{cfg.exp_name}__{random_tag}"
+    run_name = f"dqn_lenia_steering__{cfg.exp_name}__{random_tag}"
     base_output_dir = cfg.output_dir or str(paths.RUNS_DIR)
     run_dir = os.path.join(base_output_dir, run_name)
     os.makedirs(run_dir, exist_ok=True)
@@ -480,17 +511,22 @@ def train(cfg) -> dict:
     OmegaConf.save(cfg, os.path.join(run_dir, "config.yaml"))
 
     # Archive source files for reproducibility
-    project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    project_root = os.path.dirname(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    )
     source_zip_path = os.path.join(run_dir, "source.zip")
     with zipfile.ZipFile(source_zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
         for pattern in ["rlca/**/*.py", "rlca/configs/**/*.yaml", "pyproject.toml"]:
-            for filepath in globmod.glob(os.path.join(project_root, pattern), recursive=True):
+            for filepath in globmod.glob(
+                os.path.join(project_root, pattern), recursive=True
+            ):
                 arcname = os.path.relpath(filepath, project_root)
                 zf.write(filepath, arcname)
     print(f"Source archive saved to {source_zip_path}")
 
     if cfg.use_wandb:
         import wandb
+
         wandb_run = wandb.init(
             mode=cfg.wandb_mode,
             project=cfg.wandb_project_name,
@@ -507,7 +543,15 @@ def train(cfg) -> dict:
     writer = SummaryWriter(f"{run_dir}/tensorboard")
     writer.add_text(
         "hyperparameters",
-        "|param|value|\n|-|-|\n%s" % ("\n".join([f"|{key}|{value}|" for key, value in OmegaConf.to_container(cfg, resolve=True).items()])),
+        "|param|value|\n|-|-|\n%s"
+        % (
+            "\n".join(
+                [
+                    f"|{key}|{value}|"
+                    for key, value in OmegaConf.to_container(cfg, resolve=True).items()
+                ]
+            )
+        ),
     )
 
     random.seed(cfg.seed)
@@ -521,8 +565,12 @@ def train(cfg) -> dict:
     param_sampler = None
     if cfg.lenia.soliton_data_dir is not None:
         from rlca.utils.soliton_param_sampler import SolitonParamSampler
-        holdout = OmegaConf.to_container(cfg.lenia.holdout_solitons, resolve=True) \
-            if cfg.lenia.get("holdout_solitons") is not None else None
+
+        holdout = (
+            OmegaConf.to_container(cfg.lenia.holdout_solitons, resolve=True)
+            if cfg.lenia.get("holdout_solitons") is not None
+            else None
+        )
         param_sampler = SolitonParamSampler(
             data_dir=cfg.lenia.soliton_data_dir,
             holdout_names=holdout,
@@ -537,12 +585,17 @@ def train(cfg) -> dict:
         s=torch.tensor([cfg.lenia.s], device=device),
         betas=[torch.tensor(list(cfg.lenia.betas), device=device)],
     )
-    automaton = Lenia(board_size=tuple(cfg.lenia.board_size), params=params, device=device)
+    automaton = Lenia(
+        board_size=tuple(cfg.lenia.board_size), params=params, device=device
+    )
 
     # Create environment
-    allowed_quadrants = OmegaConf.to_container(cfg.env.allowed_quadrants, resolve=True) \
-        if cfg.env.get("allowed_quadrants") is not None else None
-    envs = LeniaEnvTimeVelocityV3(
+    allowed_quadrants = (
+        OmegaConf.to_container(cfg.env.allowed_quadrants, resolve=True)
+        if cfg.env.get("allowed_quadrants") is not None
+        else None
+    )
+    envs = LeniaSteeringEnv(
         automaton,
         max_steps=cfg.env.max_steps,
         batch_size=cfg.env.num_envs,
@@ -609,28 +662,19 @@ def train(cfg) -> dict:
         rb_device = device
     print(f"Replay buffer on: {rb_device}")
 
-    rb_obs_shapes = {"state": envs.observation_space()["shape"][1:], "context": (conditioning_dim,)}
+    rb_obs_shapes = {
+        "state": envs.observation_space()["shape"][1:],
+        "context": (conditioning_dim,),
+    }
     rb_action_shape = envs.action_space()["shape"][1:]
 
-    if cfg.training.use_her:
-        print(f"Using HER replay buffer (her_ratio={cfg.training.her_ratio})")
-        rb = DictReplayBufferHER(
-            cfg.training.buffer_size,
-            rb_obs_shapes,
-            rb_action_shape,
-            device=rb_device,
-            dtype=dtype,
-            her_ratio=cfg.training.her_ratio,
-            her_strategy=VelocityHERStrategy(),
-        )
-    else:
-        rb = DictReplayBuffer(
-            cfg.training.buffer_size,
-            rb_obs_shapes,
-            rb_action_shape,
-            device=rb_device,
-            dtype=dtype,
-        )
+    rb = DictReplayBuffer(
+        cfg.training.buffer_size,
+        rb_obs_shapes,
+        rb_action_shape,
+        device=rb_device,
+        dtype=dtype,
+    )
 
     start_time = time.time()
     training_start_time = None
@@ -644,8 +688,17 @@ def train(cfg) -> dict:
 
         # Evaluation
         if global_step > 0 and global_step % cfg.training.eval_frequency == 0:
-            evaluate(q_network, automaton, cfg, device, dtype, global_step, writer, run_dir,
-                     param_sampler=param_sampler)
+            evaluate(
+                q_network,
+                automaton,
+                cfg,
+                device,
+                dtype,
+                global_step,
+                writer,
+                run_dir,
+                param_sampler=param_sampler,
+            )
 
         # Epsilon-greedy action selection
         epsilon = linear_schedule(
@@ -697,7 +750,9 @@ def train(cfg) -> dict:
             writer.add_scalar("charts/epsilon", epsilon, global_step)
             writer.add_scalar("charts/episodic_return", ep_return, global_step)
             writer.add_scalar(
-                "charts/episodic_length", infos["final_info"]["episode"]["l"] / cfg.env.num_envs, global_step
+                "charts/episodic_length",
+                infos["final_info"]["episode"]["l"] / cfg.env.num_envs,
+                global_step,
             )
 
         # Training
@@ -720,13 +775,18 @@ def train(cfg) -> dict:
 
                 with torch.no_grad():
                     # Double DQN: online network selects, target network evaluates
-                    next_q_online = q_network(data["next_obs"]).reshape(cfg.training.batch_size, -1)
+                    next_q_online = q_network(data["next_obs"]).reshape(
+                        cfg.training.batch_size, -1
+                    )
                     best_actions = next_q_online.argmax(dim=1, keepdim=True)
-                    target_q = target_network(data["next_obs"]).reshape(cfg.training.batch_size, -1)
+                    target_q = target_network(data["next_obs"]).reshape(
+                        cfg.training.batch_size, -1
+                    )
                     target_max = target_q.gather(1, best_actions).squeeze(1)
-                    td_target = (
-                        data["reward"].flatten()
-                        + cfg.training.gamma * target_max * (1 - data["done"].flatten())
+                    td_target = data[
+                        "reward"
+                    ].flatten() + cfg.training.gamma * target_max * (
+                        1 - data["done"].flatten()
                     )
 
                 old_q = q_network(data["obs"])
@@ -739,25 +799,35 @@ def train(cfg) -> dict:
 
                 if global_step % 1000 == 0:
                     writer.add_scalar("losses/td_loss", loss, global_step)
-                    writer.add_scalar("losses/q_values", old_val.mean().item(), global_step)
+                    writer.add_scalar(
+                        "losses/q_values", old_val.mean().item(), global_step
+                    )
                     writer.add_scalar("losses/epsilon", epsilon, global_step)
                     writer.add_scalar(
                         "charts/SPS",
-                        int((global_step - training_start_step) / (time.time() - training_start_time + 1e-9)),
+                        int(
+                            (global_step - training_start_step)
+                            / (time.time() - training_start_time + 1e-9)
+                        ),
                         global_step,
                     )
 
                 optimizer.zero_grad()
                 loss.backward()
                 if cfg.training.max_grad_norm > 0:
-                    torch.nn.utils.clip_grad_norm_(q_network.parameters(), cfg.training.max_grad_norm)
+                    torch.nn.utils.clip_grad_norm_(
+                        q_network.parameters(), cfg.training.max_grad_norm
+                    )
                 optimizer.step()
 
             # Update target network
             if global_step % cfg.training.target_network_frequency == 0:
-                for target_param, q_param in zip(target_network.parameters(), q_network.parameters()):
+                for target_param, q_param in zip(
+                    target_network.parameters(), q_network.parameters()
+                ):
                     target_param.data.copy_(
-                        cfg.training.tau * q_param.data + (1.0 - cfg.training.tau) * target_param.data
+                        cfg.training.tau * q_param.data
+                        + (1.0 - cfg.training.tau) * target_param.data
                     )
 
     writer.close()
@@ -767,7 +837,9 @@ def train(cfg) -> dict:
     torch.cuda.empty_cache()
 
     avg_return = float(np.mean(episodic_returns)) if episodic_returns else 0.0
-    final_avg_return = float(np.mean(episodic_returns[-100:])) if episodic_returns else 0.0
+    final_avg_return = (
+        float(np.mean(episodic_returns[-100:])) if episodic_returns else 0.0
+    )
 
     return {
         "avg_return": avg_return,
@@ -776,9 +848,9 @@ def train(cfg) -> dict:
 
 
 if __name__ == "__main__":
-    print("Starting DQN training for Lenia Velocity Environment...")
+    print("Starting DQN training for Lenia Steering Environment...")
 
-    parser = argparse.ArgumentParser(description="Train DQN on LeniaEnvTimeVelocityV3")
+    parser = argparse.ArgumentParser(description="Train DQN on LeniaSteeringEnv")
     parser.add_argument(
         "--config",
         type=str,
@@ -804,4 +876,5 @@ if __name__ == "__main__":
         cfg = OmegaConf.merge(cfg, cli_cfg)
         print(f"Applied CLI overrides: {cli_cfg}")
 
-    train(cfg)
+    metrics = train(cfg)
+    print(f"Training complete: {metrics}")

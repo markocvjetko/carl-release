@@ -1,18 +1,8 @@
 #!/usr/bin/env python3
 """
-Eval 3: Novel Update Rules — Systematic Lenia Parameter Sweep.
-
-Sweeps mu and sigma with configurable beta and R.
-For each (mu, sigma, reward_target, action_cost) combination, runs n_trials
+Eval 3: Novel Update Rules — sweeps mu/sigma at a configurable beta and R;
+for each (mu, sigma, reward_target, action_cost) combination, runs n_trials
 episodes and reports soliton success rate.
-
-Usage:
-    python eval_novel_rules.py
-    python eval_novel_rules.py --mu_min 0.01 --mu_max 0.05 --mu_step 0.01
-    python eval_novel_rules.py --n_trials 32 --chunk_size 16
-    python eval_novel_rules.py --grid_size 128
-    python eval_novel_rules.py --grid_size 96 128
-    python eval_novel_rules.py --reward_target 100 200 300 --action_cost 0.0 0.05 0.1
 """
 
 import os
@@ -611,7 +601,7 @@ def plot_resulting_mass(csv_path, output_dir, beta_str='', R=10.0):
 
 
 def main():
-    default_run_dir = EXPERIMENTS_DIR / 'mass-best-run' / 'runs' / 'dqn_lenia_mass__mass_best_run__fresh-parody'
+    default_run_dir = EXPERIMENTS_DIR / 'mass-task'
     default_config = str(default_run_dir / 'config.yaml')
     default_ckpt = None
     models_dir = default_run_dir / 'models'

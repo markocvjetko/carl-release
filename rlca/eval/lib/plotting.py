@@ -25,20 +25,8 @@ def plot_heatmap(matrix, x_values, y_values, xlabel, ylabel, title, cbar_label,
                  path, vmin=None, vmax=None, cmap='viridis',
                  x_boundary=None, y_boundary=None,
                  log_scale=False, annotate=False):
-    """2D heatmap plot (e.g., for mass sweep).
-
-    Args:
-        matrix: 2D array of shape (len(y_values), len(x_values)).
-        x_values, y_values: Tick values for axes.
-        xlabel, ylabel, title, cbar_label: Labels.
-        path: Output file path.
-        vmin, vmax: Color scale limits.
-        cmap: Colormap name.
-        x_boundary: Optional x-value for a vertical dashed line (training boundary).
-        y_boundary: Optional y-value for a horizontal dashed line.
-        log_scale: Use log color normalization.
-        annotate: Print values in each cell (best for small grids).
-    """
+    """2D heatmap plot (e.g., for mass sweep). x_boundary/y_boundary draw an
+    optional dashed line marking the training range."""
     from matplotlib.colors import LogNorm, Normalize
 
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
@@ -94,16 +82,8 @@ def plot_heatmap(matrix, x_values, y_values, xlabel, ylabel, title, cbar_label,
 
 
 def plot_grouped_bars(groups_dict, ylabel, title, path, baseline_key=None):
-    """Grouped bar chart (e.g., for radius comparison).
-
-    Args:
-        groups_dict: {group_label: {bar_label: value}} or
-                     {group_label: {bar_label: (mean, std)}}.
-        ylabel: Y-axis label.
-        title: Plot title.
-        path: Output file path.
-        baseline_key: If set, highlight this group with a different color.
-    """
+    """Grouped bar chart (e.g., for radius comparison). groups_dict is
+    {group_label: {bar_label: value_or_(mean, std)}}."""
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
 
     group_labels = list(groups_dict.keys())
@@ -151,15 +131,8 @@ def plot_grouped_bars(groups_dict, ylabel, title, path, baseline_key=None):
 
 def plot_line_comparison(x_values, lines_dict, xlabel, ylabel, title, path,
                          highlight_x=None):
-    """Line plot with multiple series (e.g., degradation curve).
-
-    Args:
-        x_values: Shared x-axis values.
-        lines_dict: {label: (means, stds)} where means/stds are arrays.
-        xlabel, ylabel, title: Labels.
-        path: Output file path.
-        highlight_x: If set, draw a vertical line at this x-value.
-    """
+    """Line plot with multiple series (e.g., degradation curve). lines_dict is
+    {label: (means, stds)}."""
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     fig, ax = plt.subplots(figsize=(8, 5))
 
@@ -189,17 +162,7 @@ def plot_grid_heatmap(matrix, row_labels, col_labels, row_title, col_title,
                       title, cbar_label, path, highlight_cell=None, cmap='viridis',
                       vmin=None, vmax=None, log_scale=None):
     """Grid heatmap with labeled rows/cols (e.g., for action generalization).
-
-    Args:
-        matrix: 2D array (n_rows, n_cols).
-        row_labels, col_labels: Labels for each row/column.
-        row_title, col_title: Axis titles.
-        title: Plot title.
-        cbar_label: Colorbar label.
-        path: Output file path.
-        highlight_cell: (row_idx, col_idx) to highlight with a border.
-        cmap: Colormap name.
-    """
+    highlight_cell, if set, is a (row_idx, col_idx) to outline."""
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     n_rows, n_cols = matrix.shape
 

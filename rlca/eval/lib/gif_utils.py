@@ -62,26 +62,10 @@ def overlay_action_markers(
     with_circle: bool = True,
     render_scale: int = 1,
 ):
-    """Composite a sequence of grayscale frames with action markers.
-
-    Returns a list of (H, W, 3) float32 RGB frames coloured via the shared
-    viridis state map, with a green (add) or red (remove) anti-aliased X drawn
-    at the location of each step's action. When `action_radius` is provided,
-    an enclosing circle is also drawn to indicate the action footprint. The
-    leading frame corresponds to the state *before* any action, so
-    `actions[i]` is overlaid on `frames[i+1]`.
-
-    Args:
-        frames: list of (H, W) float32 grids in [0, 1].
-        actions: iterable of integer action indices (length len(frames) - 1)
-            encoded as `action_type_idx * H * W + row * W + col`.
-        action_values: iterable of per-action-type scalar values.
-        board_size: (H, W) tuple.
-        marker_size: legacy half-length for the X when `action_radius` is None.
-        action_radius: action footprint radius (pixels). When provided, the X
-            and enclosing circle scale with it.
-        with_circle: whether to draw the enclosing circle alongside the X.
-    """
+    """Composite grayscale frames into (H, W, 3) RGB with a green/red
+    add/remove X (+ optional footprint circle) drawn at each step's action
+    location. actions are encoded as action_type_idx*H*W + row*W + col; since
+    frames[0] is the pre-action state, actions[i] overlays onto frames[i+1]."""
     H, W = board_size
     grid_size = H * W
     action_values = list(action_values)

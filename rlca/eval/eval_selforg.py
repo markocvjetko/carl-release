@@ -1,29 +1,10 @@
 #!/usr/bin/env python3
 """
-Eval: Self-organizing pattern creation across policies.
+Eval: Self-organizing pattern creation across policies (source of Fig 3).
 
-Evaluates DQN and baseline policies for their ability to create stable
-self-organizing patterns (solitons) in Lenia across different update rules
-and (action_cost, reward_target) settings.
-
-Methods evaluated:
-  dqn                  - Trained DQN agent
-  dqn_no_params        - DQN with param features replaced by mean (ablation)
-  noop                 - No-op baseline
-  random               - Uniformly random policy
-  mass_based_random    - Add/remove mass toward target, random location
-  mass_based_proximity - Add/remove mass toward target, near living cells
-
-For each (lenia_param, action_cost, reward_target):
-1. Run the policy for max_steps (episode)
-2. Continue running Lenia for n_post_steps without agent actions
-3. Classify as stable iff `0 < final_mass < max_mass`
-4. Save GIF videos for stable patterns (episode + post-episode)
-
-Usage:
-    python eval_selforg.py
-    python eval_selforg.py --methods dqn noop random
-    python eval_selforg.py --chunk_size 32   # limit GPU memory
+Runs DQN and the baseline policies from lib/policies.py (default: all of them)
+across update rules and (action_cost, reward_target) settings; classifies each
+post-episode rollout as a stable soliton iff 0 < final_mass < max_mass.
 """
 
 import os
@@ -353,7 +334,7 @@ def run_eval(args):
 
 
 def main():
-    default_run_dir = EXPERIMENTS_DIR / 'mass-best-run' / 'runs' / 'dqn_lenia_mass__mass_best_run__fresh-parody'
+    default_run_dir = EXPERIMENTS_DIR / 'mass-task'
     default_config = str(default_run_dir / 'config.yaml')
     default_ckpt = None
     models_dir = default_run_dir / 'models'

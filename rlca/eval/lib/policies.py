@@ -11,15 +11,9 @@ _BASE_CONTEXT_DIM = 3
 
 
 def make_policy_dqn_no_params(mean_param_features: torch.Tensor):
-    """Return a DQN policy that replaces update-rule param features with their mean.
-
-    The context vector is [time, reward_target, action_cost, *param_features(raw)].
-    Substituting the mean feature vector keeps inputs in-distribution while removing
-    parameter observability, isolating the performance gap from not knowing the rule.
-
-    Args:
-        mean_param_features: (1, n_param_features) tensor, broadcast over batch.
-    """
+    """DQN policy ablation: replaces update-rule param features in the context
+    with their mean, keeping inputs in-distribution while removing parameter
+    observability, to isolate the performance gap from not knowing the rule."""
     def policy(env, obs, frame_buf, q_network, cfg):
         ctx = obs['context'].clone()
         ctx[:, _BASE_CONTEXT_DIM:] = mean_param_features.to(ctx.device, ctx.dtype)
@@ -51,14 +45,9 @@ def policy_random(env, obs, frame_buf, q_network, cfg):
 
 
 def _mass_based_action(env, near_living: bool, deadzone: float = 0.0):
-    """Add mass when below target, remove when above; location random or near cells.
-
-    Args:
-        env: The Lenia environment.
-        near_living: If True, place actions near living cells; otherwise random.
-        deadzone: Fraction of reward_target within which the agent does nothing
-            (no-ops). E.g. 0.1 means no action if mass is within 10% of target.
-    """
+    """Add mass when below target, remove when above; location random or near
+    living cells. deadzone is a fraction of reward_target within which the
+    agent no-ops (0.1 = no action within 10% of target)."""
     B = env.batch_size
     H, W = env.automaton.board_size
     device = env.device

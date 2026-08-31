@@ -1,19 +1,7 @@
 #!/usr/bin/env python3
-"""Multi-policy eval dispatcher.
-
-Reads a policies manifest and runs one (policy, eval-variant) pair by flat
-index. Designed to be called from a SLURM array script — one task per index.
-
-Usage:
-    # Direct (policy + eval-variant by name):
-    python -m rlca.eval.run_eval --manifest PATH --policy fs_4 --eval mass_sweep
-
-    # By flat index (for slurm array):
-    python -m rlca.eval.run_eval --manifest PATH --task-id 7
-
-    # Print task table and exit:
-    python -m rlca.eval.run_eval --manifest PATH --list
-"""
+"""Multi-policy eval dispatcher: reads a policies manifest and runs one
+(policy, eval-variant) pair, addressed by name or by flat index (one SLURM
+array task per index)."""
 
 import argparse
 import importlib

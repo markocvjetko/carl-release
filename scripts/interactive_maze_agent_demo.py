@@ -1,17 +1,10 @@
 """
-Interactive Maze Navigation Demo with Trained Velocity Agent.
+Interactive maze navigation demo with the trained steering agent.
 
-Guide a Lenia soliton through procedurally generated mazes by setting the
-trained DQN agent's target direction and action cost. The agent handles
-low-level soliton steering; you provide high-level navigation.
-
-Controls:
-  - Click on maze view: set direction from soliton toward click point
-  - Click on direction plot: set direction from unit circle
-  - Play/Pause: toggle automatic agent stepping
-  - Step: take a single agent step
-  - Reset: generate a new maze and soliton
-  - Action Cost slider: adjust the action cost penalty
+Guide a Lenia soliton through a procedurally generated maze by setting the
+agent's target direction and action cost — the agent handles low-level
+steering, you provide high-level navigation (click the maze or the direction
+plot to steer; Play/Step/Reset and an action-cost slider control the rest).
 """
 
 import os
@@ -25,7 +18,7 @@ from collections import deque
 from omegaconf import OmegaConf
 
 from rlca.automata import Lenia, BatchedLeniaParams
-from rlca.environment.lenia.lenia_env_time_velocity_v3 import LeniaEnvTimeVelocityV3
+from rlca.environment.lenia.lenia_env_steering import LeniaSteeringEnv
 from rlca.nn.conditioned_unet import ConditionedUnet
 from rlca.utils import viz_style
 from rlca.utils.soliton_param_sampler import SolitonParamSampler
@@ -221,13 +214,13 @@ class FrameStackBuffer:
 # ---------------------------------------------------------------------------
 
 class InteractiveMazeAgentDemo:
-    """Interactive demo: navigate a soliton through mazes using a trained velocity agent."""
+    """Interactive demo: navigate a soliton through mazes using a trained steering agent."""
 
     def __init__(
         self,
         checkpoint_path,
         config_path=None,
-        board_size=(500, 500),
+        board_size=(200, 200),
         corridor_width=40,
         wall_width=10,
         proximity_threshold=12.0,
@@ -302,7 +295,7 @@ class InteractiveMazeAgentDemo:
         return cfg
 
     def _setup_environment(self):
-        """Create the Lenia automaton at the larger board size and the velocity env."""
+        """Create the Lenia automaton at the larger board size and the steering env."""
         params = BatchedLeniaParams(
             dt=torch.tensor([self.cfg.lenia.dt], device=self.device),
             R=torch.tensor([self.cfg.lenia.R], device=self.device),
@@ -322,7 +315,7 @@ class InteractiveMazeAgentDemo:
         self._soliton_state_size = tuple(self.param_sampler.entries[0]["state"].shape)
 
         mass_penalty_weight = getattr(self.cfg.env, "mass_penalty_weight", 1.0)
-        self.env = LeniaEnvTimeVelocityV3(
+        self.env = LeniaSteeringEnv(
             automaton=self.automaton,
             batch_size=1,
             max_steps=10_000,
@@ -593,7 +586,7 @@ class InteractiveMazeAgentDemo:
         soliton = self.env.state[0, 0].detach().cpu().numpy().astype(np.float32)
         image = np.maximum(image, soliton[..., None])
 
-        # Direction arrows from CoM (match velocity env defaults)
+        # Direction arrows from CoM (match steering env defaults)
         com = self.env._compute_center_of_mass(self.env.state)
         com_y, com_x = float(com[0, 0].cpu()), float(com[0, 1].cpu())
         arrow_length = max(H, W) * 0.18
@@ -1002,14 +995,14 @@ class InteractiveMazeAgentDemo:
         self.anim = FuncAnimation(
             self.fig, self._animation_step,
             init_func=self._animation_init,
-            interval=interval, blit=True, cache_frame_data=False,
+            interval=interval, blit=False, cache_frame_data=False,
         )
         plt.show()
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Interactive maze navigation with trained DQN velocity agent"
+        description="Interactive maze navigation with trained DQN steering agent"
     )
     parser.add_argument(
         "--checkpoint", type=str, required=True,
@@ -1020,7 +1013,7 @@ def main():
         help="Path to config.yaml (inferred from checkpoint path if omitted)",
     )
     parser.add_argument(
-        "--board-size", type=int, nargs=2, default=[500, 500],
+        "--board-size", type=int, nargs=2, default=[200, 200],
         help="Board size H W (default: 500 500)",
     )
     parser.add_argument(

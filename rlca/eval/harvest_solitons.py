@@ -4,28 +4,8 @@ Harvest moving solitons from the trained mass-control DQN agent.
 
 Runs the agent across all training update rules at a given kernel radius R,
 detects solitons via post-episode simulation, filters for moving patterns,
-centers them, and saves:
-
-1. Per-soliton ``.npz`` files (compatible with ``SolitonParamSampler``)
-2. A ``params.json`` index (compatible with ``LeniaParamsSampler`` format)
-3. GIF videos of the post-episode soliton dynamics
-
-Output .npz format (per soliton):
-    state   : (H, W) float32 — centered soliton grid
-    mu      : float
-    sigma   : float
-    beta    : 1D float array
-    k_size  : int  (kernel diameter = 2 * R)
-
-Output params.json format:
-    [ {"params": {"mu": ..., "sigma": ..., "beta": [...], "k_size": ...,
-                  "func_k": "quad4"},
-       "speed": ..., "mass": ..., "npz_file": "...", "rule_idx": ...}, ... ]
-
-Usage:
-    python harvest_solitons.py
-    python harvest_solitons.py --R 18 --scale_actions --scale_targets
-    python harvest_solitons.py --R 18 --min_speed 0.1 --no_deduplicate
+centers them, and saves each as an .npz + a params.json index (the format
+SolitonParamSampler / LeniaParamsSampler expect) plus a GIF per soliton.
 """
 
 import json
@@ -346,7 +326,7 @@ def run_harvest(args):
 
 
 def main():
-    default_run_dir = EXPERIMENTS_DIR / 'mass-best-run' / 'runs' / 'dqn_lenia_mass__mass_best_run__fresh-parody'
+    default_run_dir = EXPERIMENTS_DIR / 'mass-task'
     default_config = str(default_run_dir / 'config.yaml')
     default_ckpt = None
     models_dir = default_run_dir / 'models'

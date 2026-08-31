@@ -1,22 +1,6 @@
 #!/usr/bin/env python3
-"""Cross-policy comparison plots for multi-model eval results.
-
-Reads all policies from the manifest, loads their per-eval results.csv files,
-and generates comparison plots:
-
-  1. unseen_radii_line       - mass_error vs R, one line per policy
-  2. unseen_radii_soliton    - soliton_pct vs R, one line per policy
-  3. mass_sweep_rt_line      - mass_error vs RT at fixed AC, one line per policy
-  4. soliton_bars            - grouped bar: mean soliton% per policy per eval
-  5. mass_sweep_delta_<p>    - heatmap delta of mass_error vs reference policy
-
-Usage:
-    python plot_cross_policy.py \\
-        --manifest experiments/mass-multi-eval/policies.yaml \\
-        --results experiments/mass-multi-eval/results \\
-        --out experiments/mass-multi-eval/plots \\
-        --reference fresh_parody
-"""
+"""Cross-policy comparison plots (mass_error/soliton_pct vs R or RT, grouped
+bars, delta heatmaps) for eval results from multiple policies in a manifest."""
 
 import argparse
 import csv

@@ -7,10 +7,7 @@ from rlca.environment import environment
 from rlca.utils import viz_style
 
 
-class LeniaEnvTimev3(environment.Environment):
-    """
-    Lenia RL environment with time in context and multi-magnitude discrete actions.
-    """
+class LeniaMassEnv(environment.Environment):
 
     def __init__(
         self, 
@@ -29,22 +26,9 @@ class LeniaEnvTimev3(environment.Environment):
         no_time=False,
         param_sampler=None):
         """
-        Args:
-            automaton: The Lenia automaton. Contains the update rules with which the environment evolves inbetween actions.
-            batch_size: The batch size. Essentially it's the number of environments ran in parallel.
-            max_steps: Length of an episode
-            action_radius: The radius of the action circle.
-            action_value: The value of the action.
-            action_cost_range: Action cost that is applied to op actions. No-op actions have a cost of 0.
-                                The range is used to sample the action cost for each environment.
-            action_cost_change_rate: If True, the action cost increases linearly from 0 to max_action_cost
-                                over the course of the episode.
-            reward_target_range: Tuple of (min, max) intervals from which the reward target is uniformly sampled.
-                                E.g. ((0, 50), (100, 200)) samples from [0,50] U [100,200].
-            dtype: The data type.
-            return_params: If True, the Lenia parameters are returned in the obs["context"] dictionary.
-            sparse_reward: If True, reward is only given at the final step of the episode.
-            param_sampler: If provided, resample Lenia params from this sampler on each reset().
+        reward_target_range is a tuple of (min, max) intervals, uniformly
+        sampled as their union, e.g. ((0, 50), (100, 200)) samples [0,50] U
+        [100,200]. param_sampler, if given, resamples Lenia params on reset().
         """
 
         super().__init__(automaton, batch_size, max_steps)
@@ -274,26 +258,6 @@ class LeniaEnvTimev3(environment.Environment):
         num_action_types = len(self.action_value)
         return torch.randint(0, num_action_types * grid_size, (self.batch_size, 1), device=self.device)
 
-    # def sample_action_biased(self, toroidal: bool = True):
-    #     """Samples random actions uniformly over valid positions and action types."""
-    #
-    #     radius = int(self.automaton.params.R)
-    #     pad_mode = 'circular' if toroidal else 'constant'
-    #     state_padded = F.pad(self.state, (radius, radius, radius, radius), mode=pad_mode)
-    #     alive_mask = F.max_pool2d(state_padded.sum(dim=1, keepdim=True), kernel_size=2*radius+1, stride=1).squeeze(1) > 0
-    #
-    #     # Sample position from alive mask, fall back to uniform if empty
-    #     probs = alive_mask.view(self.batch_size, -1).float()
-    #     probs_sum = probs.sum(dim=1, keepdim=True)
-    #     empty = (probs_sum == 0)
-    #     probs = torch.where(empty, torch.ones_like(probs), probs)
-    #     probs = probs / probs.sum(dim=1, keepdim=True)
-    #     action_coordinate = torch.multinomial(probs, num_samples=1)
-    #
-    #     # Sample action type
-    #     action_type = torch.randint(0, len(self.action_value), (self.batch_size, 1), device=self.device)
-    #     action = action_type * (self.state.shape[2] * self.state.shape[3]) + action_coordinate
-    #     return action
 
     def _compute_reward(self, state, reward_target):
         """Computes reward based on distance between grid sum and target.
@@ -313,20 +277,8 @@ class LeniaEnvTimev3(environment.Environment):
 
 
     def render(self, return_first=True, render_scale: int = 1):
-        """Renders state via the shared viridis colormap with action markers.
-
-        Action markers use the unified add/remove palette:
-        - green X + circle: positive action (add mass)
-        - red X + circle: negative action (remove mass)
-        - no marker: no-op
-
-        Args:
-            return_first: If True, returns a single (H, W, 3) image for batch element 0.
-                          If False, returns (B, H, W, 3) for all batch elements.
-            render_scale: Nearest-neighbor upscale factor for the state, with
-                          markers drawn at the upscaled resolution so they
-                          stay smooth. Use >=4 for videos, 1 for training.
-        """
+        """Render state (viz_style palette) with green/red add/remove action
+        markers. render_scale upscales for high-res video output."""
         rows, cols = self.automaton.board_size
         scale = int(max(1, render_scale))
 
@@ -376,85 +328,3 @@ class LeniaEnvTimev3(environment.Environment):
                 for b in range(B):
                     _draw_marker(images[b], self._last_action[b])
             return images
-            
-
-if __name__ == "__main__":
-    import matplotlib.pyplot as plt
-    import torch
-    import numpy as np
-    import imageio
-    from rlca.automata import Lenia, BatchedLeniaParams
-
-    # Setup Lenia automaton
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    params = BatchedLeniaParams(
-        dt=torch.tensor([0.1, 0.2], device=device),
-        R=torch.tensor([10, 12], device=device),
-        m=torch.tensor([0.165, 0.13], device=device),
-        s=torch.tensor([0.016, 0.016], device=device),
-        betas=[torch.tensor([[1.0, 0.75, 0.25, 0.75], [1.0, 0.75, 0.25, 0.75]], device=device)],
-    )
-    automaton = Lenia(board_size=(256, 256), params=params, device=device)
-    
-    # Create Environment with radius 5 and value 1.0
-    env = LeniaEnvTimev3(automaton, action_value=[0.3, -0.2], action_radius=8, max_steps=500, batch_size=3)
-    
-    # Get action space info
-    board_H, board_W = env.automaton.board_size[0], env.automaton.board_size[1]  # Should be int
-    flat_size = board_H * board_W
-
-    # Timing SPS * batch_size
-    import time
-    num_steps = 1000
-    state, _ = env.reset()
-    done = torch.zeros(env.batch_size, device=device, dtype=torch.bool)
-    step_num = 0
-
-    t0 = time.time()
-    steps_done = 0
-
-    # Collect frames for video
-    frames = []
-    save_every = 1  # save every Nth frame to keep video size reasonable
-
-    while not done.any():
-        # Randomly select a cell index (single batch)
-        action_index = env.sample_action(toroidal=True)
-        print(action_index)
-        state, reward, done, info = env.step(action_index)
-        steps_done += 1
-
-        # Capture frame periodically
-        if steps_done % save_every == 0:
-            img = env.render(return_first=True)  # (H, W, C) with values in [0, 1]
-
-            # Ensure 3 channels for video
-            if img.ndim == 2:
-                img_rgb = np.stack([img] * 3, axis=-1)
-            elif img.shape[-1] == 1:
-                img_rgb = np.repeat(img, 3, axis=-1)
-            else:
-                img_rgb = img
-
-            frames.append((img_rgb * 255).astype(np.uint8))
-
-    t1 = time.time()
-
-    elapsed = t1 - t0
-    sps = steps_done / elapsed if elapsed > 0 else float('inf')
-    sps_times_batch = sps * env.batch_size
-    print(f"SPS: {sps:.2f} | SPS * batch_size: {sps_times_batch:.2f} ({env.batch_size=})")
-
-    # Save video
-    video_path = "lenia_env_time_v2_simulation.mp4"
-    if frames:
-        print(f"Saving video to {video_path} with {len(frames)} frames...")
-        imageio.mimsave(video_path, frames, fps=25)
-        print("Video saved successfully!")
-    else:
-        print("No frames captured; video not saved.")
-
-    # Plot last state for inspection
-    plt.imshow(env.render(return_first=True), cmap='viridis', vmin=0, vmax=1)
-    plt.axis('off')
-    plt.show()

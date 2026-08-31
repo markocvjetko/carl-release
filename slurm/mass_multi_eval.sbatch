@@ -8,7 +8,7 @@
 #SBATCH --time=18:59:00
 # One task per (policy, eval) pair. Update --array when you add/remove policies
 # or evals in the manifest: N_TASKS = len(policies) * len(evals).
-# Run `python experiments/mass-best-run/eval/run_eval.py --manifest ... --list`
+# Run `python -m rlca.eval.run_eval --manifest ... --list`
 # to print the exact count and recommended --array value.
 # Current manifest: 1 policy * 46 evals = 46 tasks -> indices 0..45
 #SBATCH --array=0-45

@@ -11,7 +11,7 @@ from pathlib import Path
 from rlca.utils.paths import EXPERIMENTS_DIR
 
 # --- Policy to plot ---
-POLICY = 'fresh_parody'  # one of: fresh_parody, fs_2, fs_4, fs_8
+POLICY = 'mass_task'  # canonical mass-task policy (see rlca/eval/manifests/mass_multi_eval.yaml)
 
 # --- Paths ---
 # Regenerate eval data first via:
@@ -19,7 +19,7 @@ POLICY = 'fresh_parody'  # one of: fresh_parody, fs_2, fs_4, fs_8
 #       --output-root experiments/mass-multi-eval/results
 RESULTS_ROOT = EXPERIMENTS_DIR / 'mass-multi-eval' / 'results'
 POLICY_DIR = RESULTS_ROOT / POLICY
-OUT_DIR = Path('paper_figures') / POLICY
+OUT_DIR = Path('paper_figures')
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 # --- Eval result directories ---
@@ -869,19 +869,19 @@ else:
     print('[skip] selforg plots: no data')
 
 
-# ==================== VELOCITY DIRECTION TASK ====================
+# ==================== STEERING (DIRECTION) TASK ====================
 
 import json
 
 VELOCITY_EVAL_DIR = (
     EXPERIMENTS_DIR
-    / 'dqn_lenia_velocity__velocity_v3_quadrant_holdout__prompt-head'
+    / 'steering-task'
     / 'eval_grid'
 )
 _vel_json = VELOCITY_EVAL_DIR / 'results.json'
 
 if not _vel_json.exists():
-    print(f'[skip] velocity direction: no results at {_vel_json}')
+    print(f'[skip] steering direction: no results at {_vel_json}')
 else:
     with open(_vel_json) as f:
         vel_results = json.load(f)
@@ -932,5 +932,5 @@ else:
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
     plt.tight_layout()
-    _save(fig, 'velocity_direction_generalisation')
+    _save(fig, 'steering_direction_generalisation')
     plt.close(fig)

@@ -1,13 +1,5 @@
-"""
-Sample Lenia parameters paired with their pre-computed soliton initial states.
-
-Each entry in the dataset is a .npz file containing:
-    - 'state': 2D numpy array (H, W) — the initial soliton state
-    - 'mu', 'sigma': scalar floats
-    - 'beta': 1D array of beta coefficients
-    - 'k_size': int (kernel diameter; R = k_size // 2)
-    - (optional) 'func_k': str, defaults to 'quad4'
-"""
+"""Sample Lenia parameters paired with their pre-computed soliton initial
+states, each stored as a .npz with 'state', 'mu', 'sigma', 'beta', 'k_size'."""
 
 import random
 from pathlib import Path
@@ -96,19 +88,8 @@ class SolitonParamSampler:
         device: torch.device = torch.device("cuda"),
         replace: bool = True,
     ) -> Tuple[BatchedLeniaParams, torch.Tensor]:
-        """
-        Sample N paired (params, initial_state) entries.
-
-        Args:
-            n: Number of entries to sample.
-            dt: Lenia time step.
-            device: Torch device.
-            replace: Whether to sample with replacement.
-
-        Returns:
-            params: BatchedLeniaParams for the sampled entries.
-            states: Tensor of shape (N, 1, H, W) with the initial states.
-        """
+        """Sample N paired (params, initial_state) entries, returning
+        (BatchedLeniaParams, states) with states of shape (N, 1, H, W)."""
         if not replace and n > len(self.entries):
             raise ValueError(
                 f"Cannot sample {n} without replacement from {len(self.entries)} entries"
@@ -156,18 +137,7 @@ class SolitonParamSampler:
         dt: float = 0.1,
         device: torch.device = torch.device("cuda"),
     ) -> Tuple[BatchedLeniaParams, torch.Tensor]:
-        """
-        Return (params, states) for specific entry indices.
-
-        Args:
-            indices: List of integer indices into ``self.entries``.
-            dt: Lenia time step.
-            device: Torch device.
-
-        Returns:
-            params: BatchedLeniaParams for the selected entries.
-            states: Tensor of shape (len(indices), 1, H, W).
-        """
+        """(params, states) for specific indices into self.entries."""
         sampled = [self.entries[i] for i in indices]
         n = len(sampled)
 

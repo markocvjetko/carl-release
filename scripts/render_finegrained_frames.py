@@ -1,37 +1,5 @@
-"""Render agent episodes as individual, fine-grained PNG frames.
-
-A normal rollout merges the agent's intervention and the Lenia dynamics into a
-single recorded frame: `env.step()` runs `_apply_action` immediately followed by
-`_evolve_automaton`, and only the post-evolution state is saved. For paper
-montages we want to see the two sub-steps separately:
-
-    initial -> +action -> evolve -> +action -> evolve -> ...
-
-This script loads a trained mass agent (e.g. fresh-parody / LeniaEnvTimev3) and,
-for each combination of Lenia rule × reward-target × action-cost, runs a greedy
-episode and writes one PNG per sub-step into a per-combo subfolder — handy for
-generating many candidate examples to pick from. The "+action" frame carries the
-anti-aliased action marker (green add / red remove, with the action-footprint
-circle); the "evolve" frame is the clean dynamics result with no marker. Frames
-are globally numbered so they sort in play order.
-
-A "rule" is a Lenia parameter set (mu, sigma, beta) at the config's R, exactly
-as in the `novel_rules` eval. Supply rules either from a params JSON
-(data/lenia_params_diverse.json) via --rules-json + --rule-indices, or fall back
-to the rule baked into the checkpoint's config.
-
-Examples:
-    # Single rule (from config), one rt/ac:
-    python scripts/render_finegrained_frames.py \
-        --checkpoint .../model_step_1800000.pth \
-        --steps 40 --render-scale 6 --output-dir viz/finegrained_frames
-
-    # Sweep 4 rules × 3 reward-targets × 2 action-costs (24 episodes):
-    python scripts/render_finegrained_frames.py \
-        --checkpoint .../model_step_1800000.pth \
-        --rules-json data/lenia_params_diverse.json --rule-indices 0 3 7 12 \
-        --target-masses 80 150 220 --action-costs 0.05 0.2 \
-        --steps 40 --render-scale 6 --output-dir viz/rule_sweep
+"""Render mass-agent episodes as individual PNG frames, splitting each step into
+its +action and evolve sub-frames (a normal rollout only saves the merged result).
 """
 
 import os
@@ -44,7 +12,7 @@ from PIL import Image
 from omegaconf import OmegaConf
 
 from rlca.automata.lenia import BatchedLeniaParams, Lenia
-from rlca.environment.lenia.lenia_env_time_v3 import LeniaEnvTimev3
+from rlca.environment.lenia.lenia_env_mass import LeniaMassEnv
 from rlca.nn.conditioned_unet import ConditionedUnet
 from rlca.utils import viz_style
 from rlca.eval.lib.gif_utils import frames_to_gif
@@ -93,7 +61,7 @@ def build_env(cfg, device, rule=None):
     board_size = tuple(cfg.lenia.board_size)
     automaton = Lenia(board_size=board_size, params=params, device=device)
 
-    env = LeniaEnvTimev3(
+    env = LeniaMassEnv(
         automaton=automaton,
         batch_size=1,
         max_steps=100_000,

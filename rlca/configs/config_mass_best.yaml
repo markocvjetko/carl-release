@@ -1,4 +1,4 @@
-exp_name: mass_best_run
+exp_name: mass_task
 seed: 98
 torch_deterministic: false
 cuda: true
@@ -7,7 +7,7 @@ use_wandb: true
 wandb_mode: offline
 wandb_project_name: dqn_lenia_mass_sweep
 wandb_entity: null
-wandb_group: mass_best_run
+wandb_group: mass_task
 save_model: true
 record_train_video: false
 output_dir: null
@@ -86,5 +86,3 @@ training:
   - 200
   - 250
   max_grad_norm: 10.0
-  use_her: false
-  her_ratio: 0.8

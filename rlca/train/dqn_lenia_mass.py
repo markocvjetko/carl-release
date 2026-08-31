@@ -1,36 +1,35 @@
 """
-DQN training script for LeniaEnvTimeVelocityV3.
-
-Train an agent to move the Lenia creature's center of mass along
-a random per-episode direction using directional velocity reward.
+Double-DQN training script for LeniaMassEnv.
 """
 
-import os
 import argparse
+import glob as globmod
+import os
 import random
 import time
 import zipfile
-import glob as globmod
 
+import matplotlib.pyplot as plt
 import numpy as np
-import torch
 import randomname
+import torch
 import torch.nn as nn
 import torch.nn.functional as F
 import torch.optim as optim
-from torch.utils.tensorboard import SummaryWriter
 from omegaconf import OmegaConf
+from torch.utils.tensorboard import SummaryWriter
 
-from rlca.automata import Lenia, BatchedLeniaParams
-from rlca.environment.lenia.lenia_env_time_v3 import LeniaEnvTimev3
-from rlca.utils.lenia_param_sampler import LeniaParamsSampler
-from rlca.environment.utils.wrappers import RecordEpisodeStats, RecordVideoWrapper, FrameStack
-from rlca.train.utils.replay_buffer_og import DictReplayBuffer
-from rlca.train.utils.replay_buffer_her import EpisodeDictReplayBufferHER, MassTargetHERStrategy
+from rlca.automata import BatchedLeniaParams, Lenia
+from rlca.environment.lenia.lenia_env_mass import LeniaMassEnv
+from rlca.environment.utils.wrappers import (
+    FrameStack,
+    RecordEpisodeStats,
+    RecordVideoWrapper,
+)
 from rlca.nn.conditioned_unet import ConditionedUnet
-
-import matplotlib.pyplot as plt
+from rlca.train.utils.replay_buffer import DictReplayBuffer
 from rlca.utils import paths
+from rlca.utils.lenia_param_sampler import LeniaParamsSampler
 
 # Default configuration - can be overridden by YAML file and CLI args
 DEFAULT_CONFIG = {
@@ -47,7 +46,6 @@ DEFAULT_CONFIG = {
     "save_model": True,
     "record_train_video": False,
     "output_dir": None,
-
     "lenia": {
         "board_size": [64, 64],
         "dt": 0.1,
@@ -55,11 +53,10 @@ DEFAULT_CONFIG = {
         "m": 0.1,
         "s": 0.009,
         "betas": [1.0],
-        "param_json_path": str(paths.DATA_DIR  / "lenia_params_diverse.json"),
+        "param_json_path": str(paths.DATA_DIR / "lenia_params_diverse.json"),
         "param_R_override": 10.0,  # If set, override R for all sampled params (e.g. 10)
         "param_filter_quad4": True,  # Filter to only quad4 kernel params
     },
-
     "env": {
         "max_steps": 150,
         "num_envs": 8,
@@ -74,15 +71,13 @@ DEFAULT_CONFIG = {
         "negative_reward": True,
         "no_time": False,
     },
-
     "model": {
         "encoder_channels": [16, 32, 64],
-        "conditioning_dim": 3,      #this should be inferred from the environment
+        "conditioning_dim": 3,  # this should be inferred from the environment
         "bottleneck_channels": 128,
         "film_simple": False,
         "film_dim": 64,
     },
-
     "training": {
         "total_timesteps": 600001,
         "learning_rate": 0.0005,
@@ -94,15 +89,31 @@ DEFAULT_CONFIG = {
         "batch_size": 64,
         "start_e": 1.0,
         "end_e": 0.05,
-        "exploration_fraction": 0.4,   
+        "exploration_fraction": 0.4,
         "learning_starts": 10000,
         "train_frequency": 8,
         "eval_frequency": 100000,
-        "eval_action_costs": [0.0, 0.05, 0.1, 0.15, 0.2, 0.3],  # if None, uses np.linspace(action_cost_range[0], action_cost_range[1], 5)
-        "eval_reward_targets": [0, 25, 50, 75, 100, 125, 150, 175, 200, 250],  # if None, uses np.linspace over the global reward_target_range
+        "eval_action_costs": [
+            0.0,
+            0.05,
+            0.1,
+            0.15,
+            0.2,
+            0.3,
+        ],  # if None, uses np.linspace(action_cost_range[0], action_cost_range[1], 5)
+        "eval_reward_targets": [
+            0,
+            25,
+            50,
+            75,
+            100,
+            125,
+            150,
+            175,
+            200,
+            250,
+        ],  # if None, uses np.linspace over the global reward_target_range
         "max_grad_norm": 10.0,
-        "use_her": False,
-        "her_ratio": 0.8,
     },
 }
 
@@ -130,9 +141,11 @@ def evaluate(
     if cfg.training.eval_action_costs is not None:
         action_costs = list(cfg.training.eval_action_costs)
     else:
-        action_costs = np.linspace(cfg.env.action_cost_range[0], cfg.env.action_cost_range[1], 5)
+        action_costs = np.linspace(
+            cfg.env.action_cost_range[0], cfg.env.action_cost_range[1], 5
+        )
         action_costs = [float(x) for x in action_costs]
-    
+
     # Get reward targets for evaluation
     if cfg.training.get("eval_reward_targets") is not None:
         reward_targets = list(cfg.training.eval_reward_targets)
@@ -143,7 +156,7 @@ def evaluate(
         reward_targets = [float(x) for x in reward_targets]
 
     # Create eval environment
-    base_env = LeniaEnvTimev3(
+    base_env = LeniaMassEnv(
         automaton,
         max_steps=cfg.env.max_steps,
         batch_size=cfg.env.num_envs,
@@ -165,6 +178,7 @@ def evaluate(
     wandb_run = None
     if cfg.use_wandb:
         import wandb
+
         wandb_run = wandb
 
     video_wrapper = RecordVideoWrapper(
@@ -182,9 +196,13 @@ def evaluate(
     # Prepare figures
     n_rows = len(action_costs)
     n_cols = len(reward_targets)
-    
-    fig_returns, axes_returns = plt.subplots(n_rows, n_cols, figsize=(5 * n_cols, 4 * n_rows), constrained_layout=True)
-    fig_actions, axes_actions = plt.subplots(n_rows, n_cols, figsize=(5 * n_cols, 4 * n_rows), constrained_layout=True)
+
+    fig_returns, axes_returns = plt.subplots(
+        n_rows, n_cols, figsize=(5 * n_cols, 4 * n_rows), constrained_layout=True
+    )
+    fig_actions, axes_actions = plt.subplots(
+        n_rows, n_cols, figsize=(5 * n_cols, 4 * n_rows), constrained_layout=True
+    )
 
     # Ensure axes are always 2D arrays for consistent indexing
     if n_rows == 1 and n_cols == 1:
@@ -248,7 +266,9 @@ def evaluate(
             # Log final return
             if "final_info" in infos:
                 avg_final_return = infos["final_info"]["episode"]["r"].mean().item()
-                writer.add_scalar(f"eval/return_ac{ac:.2f}_rt{rt:.0f}", avg_final_return, global_step)
+                writer.add_scalar(
+                    f"eval/return_ac{ac:.2f}_rt{rt:.0f}", avg_final_return, global_step
+                )
 
             # Plot returns
             if episode_returns:
@@ -260,7 +280,11 @@ def evaluate(
                 ax = axes_returns[r_idx, c_idx]
                 ax.plot(steps, mean_returns, label="Mean Return", color="blue")
                 ax.fill_between(
-                    steps, mean_returns - std_returns, mean_returns + std_returns, color="blue", alpha=0.2
+                    steps,
+                    mean_returns - std_returns,
+                    mean_returns + std_returns,
+                    color="blue",
+                    alpha=0.2,
                 )
                 ax.set_title(f"AC={ac:.2f}, RT={rt:.0f}")
                 if r_idx == n_rows - 1:
@@ -278,8 +302,13 @@ def evaluate(
                 steps_arr = np.arange(len(episode_actions))
 
                 num_actions = len(cfg.env.action_value)
-                colors = ['red', 'green', 'blue', 'orange', 'purple', 'brown', 'gray'][:num_actions]
-                labels = [f'Action {i} ({cfg.env.action_value[i]:+.1f})' for i in range(num_actions)]
+                colors = ["red", "green", "blue", "orange", "purple", "brown", "gray"][
+                    :num_actions
+                ]
+                labels = [
+                    f"Action {i} ({cfg.env.action_value[i]:+.1f})"
+                    for i in range(num_actions)
+                ]
 
                 for k in range(num_actions):
                     mask = (action_types == k).float().cpu().numpy()
@@ -287,7 +316,13 @@ def evaluate(
                     std_freq = mask.std(axis=1)
 
                     ax.plot(steps_arr, mean_freq, label=labels[k], color=colors[k])
-                    ax.fill_between(steps_arr, mean_freq - std_freq, mean_freq + std_freq, color=colors[k], alpha=0.2)
+                    ax.fill_between(
+                        steps_arr,
+                        mean_freq - std_freq,
+                        mean_freq + std_freq,
+                        color=colors[k],
+                        alpha=0.2,
+                    )
 
                 ax.set_title(f"AC={ac:.2f}, RT={rt:.0f}")
                 if r_idx == n_rows - 1:
@@ -302,7 +337,9 @@ def evaluate(
 
             # Store grid sums for mass error plot
             if episode_grid_sums:
-                mass_data[(ac, rt)] = torch.stack(episode_grid_sums).cpu().numpy()  # (T, B)
+                mass_data[(ac, rt)] = (
+                    torch.stack(episode_grid_sums).cpu().numpy()
+                )  # (T, B)
 
     # --- Mass error over time plot (one subplot per action cost) ---
     fig_mass, axes_mass = plt.subplots(
@@ -322,7 +359,9 @@ def evaluate(
 
             color = "tab:blue" if _is_in_distribution(rt) else "tab:red"
             ax.plot(steps, mean_err, label=f"RT={rt:.0f}", color=color, alpha=0.8)
-            ax.fill_between(steps, mean_err - std_err, mean_err + std_err, color=color, alpha=0.1)
+            ax.fill_between(
+                steps, mean_err - std_err, mean_err + std_err, color=color, alpha=0.1
+            )
 
         ax.set_title(f"Mass Error |M - τ|  (AC={ac:.2f})")
         ax.set_xlabel("Timestep")
@@ -332,9 +371,15 @@ def evaluate(
 
     eval_plot_dir = os.path.join(run_dir, "eval", "plots")
     os.makedirs(eval_plot_dir, exist_ok=True)
-    fig_returns.savefig(os.path.join(eval_plot_dir, f"returns_step_{global_step}.png"), dpi=150)
-    fig_actions.savefig(os.path.join(eval_plot_dir, f"actions_step_{global_step}.png"), dpi=150)
-    fig_mass.savefig(os.path.join(eval_plot_dir, f"mass_error_step_{global_step}.png"), dpi=150)
+    fig_returns.savefig(
+        os.path.join(eval_plot_dir, f"returns_step_{global_step}.png"), dpi=150
+    )
+    fig_actions.savefig(
+        os.path.join(eval_plot_dir, f"actions_step_{global_step}.png"), dpi=150
+    )
+    fig_mass.savefig(
+        os.path.join(eval_plot_dir, f"mass_error_step_{global_step}.png"), dpi=150
+    )
 
     # Save model
     if cfg.save_model:
@@ -347,6 +392,7 @@ def evaluate(
     # Log figures to WandB
     if cfg.use_wandb:
         import wandb
+
         wandb.log(
             {
                 "eval/returns_over_time": wandb.Image(fig_returns),
@@ -368,15 +414,8 @@ def linear_schedule(start_e: float, end_e: float, duration: int, t: int):
 
 
 def train(cfg) -> dict:
-    """
-    Train DQN agent on LeniaEnvTimev3.
-
-    Args:
-        cfg: OmegaConf config (matches DEFAULT_CONFIG structure).
-
-    Returns:
-        dict with keys: 'avg_return', 'final_avg_return'.
-    """
+    """Train DQN agent on LeniaMassEnv; returns dict with 'avg_return' and
+    'final_avg_return'."""
     random_tag = randomname.get_name()
     run_name = f"dqn_lenia_mass__{cfg.exp_name}__{random_tag}"
     base_output_dir = cfg.output_dir or str(paths.RUNS_DIR)
@@ -398,17 +437,22 @@ def train(cfg) -> dict:
     OmegaConf.save(cfg, os.path.join(run_dir, "config.yaml"))
 
     # Archive source files for reproducibility
-    project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    project_root = os.path.dirname(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    )
     source_zip_path = os.path.join(run_dir, "source.zip")
     with zipfile.ZipFile(source_zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
         for pattern in ["rlca/**/*.py", "rlca/configs/**/*.yaml", "pyproject.toml"]:
-            for filepath in globmod.glob(os.path.join(project_root, pattern), recursive=True):
+            for filepath in globmod.glob(
+                os.path.join(project_root, pattern), recursive=True
+            ):
                 arcname = os.path.relpath(filepath, project_root)
                 zf.write(filepath, arcname)
     print(f"Source archive saved to {source_zip_path}")
 
     if cfg.use_wandb:
         import wandb
+
         wandb_run = wandb.init(
             mode=cfg.wandb_mode,
             project=cfg.wandb_project_name,
@@ -425,7 +469,15 @@ def train(cfg) -> dict:
     writer = SummaryWriter(f"{run_dir}/tensorboard")
     writer.add_text(
         "hyperparameters",
-        "|param|value|\n|-|-|\n%s" % ("\n".join([f"|{key}|{value}|" for key, value in OmegaConf.to_container(cfg, resolve=True).items()])),
+        "|param|value|\n|-|-|\n%s"
+        % (
+            "\n".join(
+                [
+                    f"|{key}|{value}|"
+                    for key, value in OmegaConf.to_container(cfg, resolve=True).items()
+                ]
+            )
+        ),
     )
 
     random.seed(cfg.seed)
@@ -443,7 +495,9 @@ def train(cfg) -> dict:
         s=torch.tensor([cfg.lenia.s], device=device),
         betas=[torch.tensor(list(cfg.lenia.betas), device=device)],
     )
-    automaton = Lenia(board_size=tuple(cfg.lenia.board_size), params=params, device=device)
+    automaton = Lenia(
+        board_size=tuple(cfg.lenia.board_size), params=params, device=device
+    )
 
     # Optionally create param sampler for per-episode resampling
     param_sampler = None
@@ -456,7 +510,7 @@ def train(cfg) -> dict:
         print(f"Param sampler enabled: will resample Lenia params each episode")
 
     # Create environment
-    envs = LeniaEnvTimev3(
+    envs = LeniaMassEnv(
         automaton,
         max_steps=cfg.env.max_steps,
         batch_size=cfg.env.num_envs,
@@ -525,33 +579,19 @@ def train(cfg) -> dict:
         rb_device = device
     print(f"Replay buffer on: {rb_device}")
 
-    rb_obs_shapes = {"state": envs.observation_space()["shape"][1:], "context": (conditioning_dim,)}
+    rb_obs_shapes = {
+        "state": envs.observation_space()["shape"][1:],
+        "context": (conditioning_dim,),
+    }
     rb_action_shape = envs.action_space()["shape"][1:]
 
-    if cfg.training.use_her:
-        rt_min = min(lo for lo, hi in cfg.env.reward_target_range)
-        rt_max = max(hi for lo, hi in cfg.env.reward_target_range)
-        grid_size = cfg.lenia.board_size[0] * cfg.lenia.board_size[1]
-        strategy = MassTargetHERStrategy(grid_size=grid_size, rt_min=rt_min, rt_max=rt_max)
-        print(f"Using episode-based HER replay buffer (her_ratio={cfg.training.her_ratio})")
-        rb = EpisodeDictReplayBufferHER(
-            cfg.training.buffer_size,
-            rb_obs_shapes,
-            rb_action_shape,
-            num_envs=cfg.env.num_envs,
-            device=rb_device,
-            dtype=dtype,
-            her_ratio=cfg.training.her_ratio,
-            her_strategy=strategy,
-        )
-    else:
-        rb = DictReplayBuffer(
-            cfg.training.buffer_size,
-            rb_obs_shapes,
-            rb_action_shape,
-            device=rb_device,
-            dtype=dtype,
-        )
+    rb = DictReplayBuffer(
+        cfg.training.buffer_size,
+        rb_obs_shapes,
+        rb_action_shape,
+        device=rb_device,
+        dtype=dtype,
+    )
 
     start_time = time.time()
     training_start_time = None
@@ -567,7 +607,17 @@ def train(cfg) -> dict:
 
         # Evaluation
         if global_step > 0 and global_step % cfg.training.eval_frequency == 0:
-            evaluate(q_network, automaton, cfg, device, dtype, global_step, writer, run_dir, param_sampler=param_sampler)
+            evaluate(
+                q_network,
+                automaton,
+                cfg,
+                device,
+                dtype,
+                global_step,
+                writer,
+                run_dir,
+                param_sampler=param_sampler,
+            )
 
         # Epsilon-greedy action selection
         epsilon = linear_schedule(
@@ -620,7 +670,9 @@ def train(cfg) -> dict:
             writer.add_scalar("charts/epsilon", epsilon, global_step)
             writer.add_scalar("charts/episodic_return", ep_return, global_step)
             writer.add_scalar(
-                "charts/episodic_length", infos["final_info"]["episode"]["l"] / cfg.env.num_envs, global_step
+                "charts/episodic_length",
+                infos["final_info"]["episode"]["l"] / cfg.env.num_envs,
+                global_step,
             )
 
         # Training
@@ -643,13 +695,18 @@ def train(cfg) -> dict:
 
                 with torch.no_grad():
                     # Double DQN: online network selects, target network evaluates
-                    next_q_online = q_network(data["next_obs"]).reshape(cfg.training.batch_size, -1)
+                    next_q_online = q_network(data["next_obs"]).reshape(
+                        cfg.training.batch_size, -1
+                    )
                     best_actions = next_q_online.argmax(dim=1, keepdim=True)
-                    target_q = target_network(data["next_obs"]).reshape(cfg.training.batch_size, -1)
+                    target_q = target_network(data["next_obs"]).reshape(
+                        cfg.training.batch_size, -1
+                    )
                     target_max = target_q.gather(1, best_actions).squeeze(1)
-                    td_target = (
-                        data["reward"].flatten()
-                        + cfg.training.gamma * target_max * (1 - data["done"].flatten())
+                    td_target = data[
+                        "reward"
+                    ].flatten() + cfg.training.gamma * target_max * (
+                        1 - data["done"].flatten()
                     )
                     # td_target = (
                     #     data["reward"].flatten()
@@ -666,37 +723,50 @@ def train(cfg) -> dict:
 
                 if global_step % 1000 == 0:
                     writer.add_scalar("losses/td_loss", loss, global_step)
-                    writer.add_scalar("losses/q_values", old_val.mean().item(), global_step)
+                    writer.add_scalar(
+                        "losses/q_values", old_val.mean().item(), global_step
+                    )
                     writer.add_scalar("losses/epsilon", epsilon, global_step)
                     writer.add_scalar(
                         "charts/SPS",
-                        int((global_step - training_start_step) / (time.time() - training_start_time + 1e-9)),
+                        int(
+                            (global_step - training_start_step)
+                            / (time.time() - training_start_time + 1e-9)
+                        ),
                         global_step,
                     )
 
                 optimizer.zero_grad()
                 loss.backward()
                 if cfg.training.max_grad_norm > 0:
-                    torch.nn.utils.clip_grad_norm_(q_network.parameters(), cfg.training.max_grad_norm)
+                    torch.nn.utils.clip_grad_norm_(
+                        q_network.parameters(), cfg.training.max_grad_norm
+                    )
                 optimizer.step()
 
             # Update target network
             if global_step % cfg.training.target_network_frequency == 0:
-                for target_param, q_param in zip(target_network.parameters(), q_network.parameters()):
+                for target_param, q_param in zip(
+                    target_network.parameters(), q_network.parameters()
+                ):
                     target_param.data.copy_(
-                        cfg.training.tau * q_param.data + (1.0 - cfg.training.tau) * target_param.data
+                        cfg.training.tau * q_param.data
+                        + (1.0 - cfg.training.tau) * target_param.data
                     )
 
     writer.close()
 
     if cfg.use_wandb:
         import wandb
+
         wandb.finish()
 
     torch.cuda.empty_cache()
 
     avg_return = float(np.mean(episodic_returns)) if episodic_returns else 0.0
-    final_avg_return = float(np.mean(episodic_returns[-100:])) if episodic_returns else 0.0
+    final_avg_return = (
+        float(np.mean(episodic_returns[-100:])) if episodic_returns else 0.0
+    )
 
     return {
         "avg_return": avg_return,
@@ -705,8 +775,7 @@ def train(cfg) -> dict:
 
 
 if __name__ == "__main__":
-
-    parser = argparse.ArgumentParser(description="Train DQN on LeniaEnvTimev3")
+    parser = argparse.ArgumentParser(description="Train DQN on LeniaMassEnv")
     parser.add_argument(
         "--config",
         type=str,

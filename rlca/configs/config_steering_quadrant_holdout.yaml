@@ -1,25 +1,11 @@
-# DQN Lenia Velocity training, restricted goal space + soliton holdout.
-#
-# Mirrors the `immediate-hypothesis` run config (rlca/configs already kept its
-# defaults inside the train script, this just overlays the new settings).
-#
-# Generalisation grid to evaluate offline after training:
-#   {train solitons, holdout solitons}  ×  {train quadrants TL+BR, holdout quadrants TR+BL}
-#
-# Quadrant convention (image coords; row 0 at top):
-#   TL = up-left   (dy<0, dx<0)
-#   TR = up-right  (dy<0, dx>0)
-#   BL = down-left (dy>0, dx<0)
-#   BR = down-right(dy>0, dx>0)
-
-exp_name: velocity_v3_quadrant_holdout
+exp_name: steering_quadrant_holdout
 seed: 1
 torch_deterministic: false
 cuda: true
 dtype: float32
 use_wandb: true
 wandb_mode: online
-wandb_project_name: dqn_lenia_velocity
+wandb_project_name: dqn_lenia_steering
 wandb_entity: null
 wandb_group: "quadrant_holdout"
 save_model: true
@@ -32,13 +18,7 @@ lenia:
   m: 0.135
   s: 0.009
   betas: [1.0, 0.5, 0.4]
-  # 24 of 48 solitons (50%) — stratified split: solitons sorted by (mu, sigma)
-  # then every odd-indexed entry is held out, so train and holdout pools are
-  # interleaved across the parameter space.
-  # Train pool covers mu 0.105-0.385, sigma 0.006-0.067.
-  # Holdout pool covers mu 0.165-0.430, sigma 0.018-0.093.
-  # (The most extreme high-mu/high-sigma rules land in holdout, so the test
-  # probes a small amount of extrapolation in addition to interpolation.)
+
   holdout_solitons:
     - rule72_mu0.1650_s0.0200_R18
     - rule19_mu0.1950_s0.0180_R18
@@ -76,8 +56,6 @@ env:
   mass_penalty_weight: 0.2
   biased_sample: true
   frame_stack: 4
-  # Restrict the goal space to two opposite quadrants. The TR/BL quadrants
-  # become OOD direction goals at eval time.
   allowed_quadrants: [TL, BR]
 
 model:
@@ -104,5 +82,3 @@ training:
   eval_frequency: 50000
   eval_action_costs: null
   max_grad_norm: 10.0
-  use_her: false
-  her_ratio: 0.8

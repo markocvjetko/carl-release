@@ -1,17 +1,8 @@
 """
-Export the canonical mass-control DQN agent (`fresh-parody`) to ONNX so it can be
-deployed *in the browser* (ONNX Runtime Web), running on the user's own hardware.
-
-What this produces (written into the CARL companion-site repo by default):
-  - agent_mass.onnx   : the trained Q-network (ConditionedUnet), opset 18
-  - presets_mass.json  : known-good quad4 Lenia rules (mu, sigma, betas) for the demo
-  - meta_mass.json     : everything the JS demo needs to build the obs/context exactly
-                         (action values, radius, normalization ranges, context layout)
-
-It also (a) verifies torch == onnxruntime parity and (b) runs a short greedy agent
-rollout to confirm the exported model + the context layout actually steer the mass.
-
-Run:  .venv/bin/python scripts/export_demo_model.py
+Export the trained mass-task DQN agent to ONNX for the browser demo (ONNX
+Runtime Web): the Q-network, a preset bank of known-good Lenia rules, and the
+JS-side metadata needed to reproduce its obs/context. Verifies torch ==
+onnxruntime parity and runs a short greedy rollout as a sanity check.
 """
 
 import json
@@ -23,7 +14,7 @@ import torch.nn as nn
 from omegaconf import OmegaConf
 
 from rlca.automata.lenia import BatchedLeniaParams, Lenia
-from rlca.environment.lenia.lenia_env_time_v3 import LeniaEnvTimev3
+from rlca.environment.lenia.lenia_env_mass import LeniaMassEnv
 from rlca.environment.utils.wrappers import FrameStack
 from rlca.nn.conditioned_unet import ConditionedUnet
 from rlca.utils.lenia_param_sampler import LeniaParamsSampler
@@ -31,7 +22,7 @@ from rlca.utils.lenia_param_sampler import LeniaParamsSampler
 # --------------------------------------------------------------------------------------
 # Paths
 # --------------------------------------------------------------------------------------
-RUN_DIR = "experiments/mass-best-run/runs/dqn_lenia_mass__mass_best_run__fresh-parody"
+RUN_DIR = "experiments/mass-task"
 CKPT = os.path.join(RUN_DIR, "models", "model_step_1800000.pth")
 CONFIG = os.path.join(RUN_DIR, "config.yaml")
 PARAM_JSON = "data/lenia_params_diverse.json"
@@ -64,7 +55,7 @@ param_sampler = LeniaParamsSampler(
     R_override=cfg.lenia.param_R_override,
 )
 
-env = LeniaEnvTimev3(
+env = LeniaMassEnv(
     automaton=automaton,
     batch_size=1,
     max_steps=cfg.env.max_steps,
@@ -245,7 +236,7 @@ print(f"wrote presets_mass.json  ({len(presets)} unique quad4 rules)")
 
 meta = {
     "task": "mass",
-    "run": "fresh-parody (canonical mass run, Figs 2-6)",
+    "run": "mass-task (canonical mass run, Figs 2-6)",
     "checkpoint": os.path.basename(CKPT),
     "board_size": list(board_size),
     "kernel_R": float(cfg.lenia.param_R_override),

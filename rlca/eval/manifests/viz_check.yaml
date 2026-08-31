@@ -49,7 +49,7 @@ evals:
     ]
 
 policies:
-  - name: fresh_parody
-    run_dir: mass-best-run/runs/dqn_lenia_mass__mass_best_run__fresh-parody
+  - name: mass_task
+    run_dir: mass-task
     checkpoint: latest
-    label: "fresh-parody (ref)"
+    label: "mass-task (ref)"

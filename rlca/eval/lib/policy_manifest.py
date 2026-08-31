@@ -1,10 +1,9 @@
 """Policy manifest loader for multi-policy evaluation.
 
-A manifest is a YAML file listing policies + eval variants to run. The dispatcher
-uses this to map a flat SLURM array index to a concrete (policy, eval) pair and
-build the command line for the underlying eval_*.py script.
-
-See experiments/mass-multi-eval/policies.yaml for the schema.
+A manifest is a YAML file listing policies + eval variants to run (schema
+documented in rlca/eval/manifests/mass_multi_eval.yaml); the dispatcher uses
+it to map a flat SLURM array index to a (policy, eval) pair and build the
+command line for the underlying eval_*.py script.
 """
 
 from dataclasses import dataclass
@@ -28,7 +27,7 @@ class ResolvedPolicy:
 @dataclass
 class EvalVariant:
     name: str           # unique id, also output subdir name
-    script: str         # filename under experiments/mass-best-run/eval/
+    script: str         # module name under rlca/eval/ (e.g. "eval_mass_sweep")
     args: List[str]     # flat CLI tokens forwarded to the script
 
 

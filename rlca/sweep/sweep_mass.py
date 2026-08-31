@@ -1,51 +1,31 @@
 """
-Distributed hyperparameter sweep for DQN on Lenia mass-tracking task.
-
-Uses Optuna with JournalStorage for distributed optimization.
-Multiple SLURM array jobs can run this script concurrently,
-sharing progress via a journal file on the shared filesystem.
-
-Usage:
-    # Local test (single trial, short)
-    python -m rlca.sweep.sweep_mass --n_trials 1
-
-    # Full sweep on cluster
-    sbatch slurm/sweep_mass.sbatch
+Distributed hyperparameter sweep for the mass-tracking task, using Optuna with
+JournalStorage so multiple SLURM array jobs can share progress concurrently.
 """
 
-import os
 import argparse
+import os
 import traceback
 
 import optuna
+from omegaconf import OmegaConf
 from optuna.storages import JournalStorage
 from optuna.storages.journal import JournalFileBackend
-from omegaconf import OmegaConf
 
-from rlca.train.dqn_lenia_mass import train, DEFAULT_CONFIG
+from rlca.train.dqn_lenia_mass import DEFAULT_CONFIG, train
 from rlca.utils import paths
+
 DEFAULT_CONFIG["record_train_video"] = False
 DEFAULT_CONFIG["training"]["total_timesteps"] = 20000
-# ============================================================================
-# CONFIGURATION
-# ============================================================================
 
 DEFAULT_STUDY_NAME = "mass_sweep_v1"
 DEFAULT_N_TRIALS = 10
 WANDB_PROJECT = "dqn_lenia_mass_sweep"
 
 
-# ============================================================================
-# HYPERPARAMETER SPACE DEFINITION
-# ============================================================================
-
 def suggest_hyperparameters(trial: optuna.Trial, cfg):
     """
     Suggest hyperparameters for the trial and update cfg in-place.
-
-    TIER 1 (High Impact): learning_rate, gamma, exploration_fraction
-    TIER 2 (Medium Impact): batch_size, tau, target_network_frequency, buffer_size
-    TIER 3 (HER / Reward): use_her, her_ratio, sparse_reward, negative_reward
     """
 
     # === TIER 1: High Impact ===
@@ -57,8 +37,6 @@ def suggest_hyperparameters(trial: optuna.Trial, cfg):
                      trial.suggest_float("gamma", 0.95, 0.999))
     OmegaConf.update(cfg, "training.exploration_fraction",
                      trial.suggest_float("exploration_fraction", 0.1, 0.6))
-
-    # === TIER 2: Medium Impact ===
     OmegaConf.update(cfg, "training.batch_size",
                      trial.suggest_categorical("batch_size", [32, 64, 128, 256]))
     OmegaConf.update(cfg, "training.tau",
@@ -70,10 +48,6 @@ def suggest_hyperparameters(trial: optuna.Trial, cfg):
 
     return cfg
 
-
-# ============================================================================
-# OBJECTIVE FUNCTION
-# ============================================================================
 
 def objective(trial: optuna.Trial, config_path: str | None = None) -> float:
     """
@@ -114,13 +88,10 @@ def objective(trial: optuna.Trial, config_path: str | None = None) -> float:
         raise optuna.TrialPruned()
 
 
-# ============================================================================
-# MAIN
-# ============================================================================
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Distributed hyperparameter sweep for DQN Lenia mass-tracking"
+        description="Distributed hyperparameter sweep for the mass-tracking task"
     )
     default_journal_path = str(paths.SWEEPS_DIR / f"{DEFAULT_STUDY_NAME}_journal.log")
 

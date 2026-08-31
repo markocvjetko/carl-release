@@ -1,16 +1,6 @@
 #!/usr/bin/env python3
-"""Render a 3x7 video grid sampling one soliton per novel-rule directory.
-
-Rows are R values (10, 14, 18); columns are kernel indices (0, 1, 4, 5, 6, 7, 8).
-For each (R, k) cell we randomly pick one ``soliton_mu*_sigma*.gif`` from the
-rule's videos tree (across all rt subdirs). Each cell is annotated with the
-rule key (R, k, beta sequence) and the mu/sigma of the sampled run.
-
-Usage:
-    python3 make_novel_rules_grid.py \
-        --root .../all-eval-old/results/fresh_parody \
-        --out  viz/novel_rules_solitons_3x7.mp4
-"""
+"""Render a 3x7 video grid (rows = R, columns = kernel index) sampling one
+soliton GIF per novel-rule directory from a mass_task eval output tree."""
 import argparse
 import math
 import random

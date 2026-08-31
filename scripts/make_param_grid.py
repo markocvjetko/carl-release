@@ -1,13 +1,7 @@
 #!/usr/bin/env python3
-"""Render matching 6x6 grid videos for a DQN selforg eval run.
-
-For each of 36 params (chosen at random from those that have both an
-``..._episode.gif`` and a ``..._selforg.gif`` in the videos dir under some
-shared (ac, rt) combo), pick ONE random (ac, rt) per param. Use that same
-(ac, rt) for both vtypes so the two grids correspond cell-for-cell.
-
-Outputs two MP4s: ``<out_prefix>_episode.mp4`` and ``<out_prefix>_selforg.mp4``.
-"""
+"""Render matching 6x6 grid videos (<out_prefix>_episode.mp4 and
+_selforg.mp4) for 36 random params from a DQN selforg eval run, using the
+same (ac, rt) pair per param so the two grids line up cell-for-cell."""
 import argparse
 import math
 import random

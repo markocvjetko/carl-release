@@ -1,15 +1,7 @@
 #!/usr/bin/env python3
 """
-Eval 2: Unseen Update Rule Radii.
-
-Tests the DQN agent (and baseline methods) on training update rules with
-different kernel radii (R).  R=10 is the training baseline; other R values
-test generalization.
-
-Usage:
-    python eval_unseen_radii.py
-    python eval_unseen_radii.py --radii 5 10 15 20
-    python eval_unseen_radii.py --methods dqn noop mass_based_proximity_dz
+Eval 2: Unseen Update Rule Radii — tests the DQN agent (and baseline methods)
+on training update rules at kernel radii other than the training one (R=10).
 """
 
 import os
@@ -443,7 +435,7 @@ def generate_plots(csv_path, output_dir, radii, training_R, methods_to_run,
 
 
 def main():
-    default_run_dir = EXPERIMENTS_DIR / 'mass-best-run' / 'runs' / 'dqn_lenia_mass__mass_best_run__fresh-parody'
+    default_run_dir = EXPERIMENTS_DIR / 'mass-task'
     default_config = str(default_run_dir / 'config.yaml')
     default_ckpt = None
     models_dir = default_run_dir / 'models'

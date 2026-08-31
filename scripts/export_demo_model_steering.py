@@ -1,25 +1,8 @@
 """
-Export the canonical soliton-direction DQN agent (`velocity_v3` / `immediate-hypothesis`)
-to ONNX so it can be deployed *in the browser* (ONNX Runtime Web), running on the user's
-own hardware. This is the agent used in the paper's "Soliton Direction Task" and reused,
-unmodified, for the "Human-in-the-Loop" maze experiment: the agent has no notion of a
-maze, it only ever perceives the raw Lenia grid + a (time, dy, dx, action_cost) context,
-exactly like at training time. The maze walls are applied *outside* the agent, by zeroing
-grid cells at wall positions after each step (see rlca/environment/lenia/lenia_env_maze.py
-for the analogous logic, and scripts/interactive_maze_agent_demo.py for the reference
-desktop demo this export/port is based on).
-
-What this produces (written into the CARL companion-site repo by default):
-  - agent_direction.onnx    : the trained Q-network (ConditionedUnet), opset 18
-  - solitons_direction.json : the 48-soliton bank (params + cropped initial states) the
-                               agent was trained on, for the demo's soliton picker
-  - meta_direction.json     : everything the JS demo needs to build the obs/context
-                               exactly (action values, radius, context layout, etc.)
-
-It also (a) verifies torch == onnxruntime parity and (b) runs a short open-field greedy
-rollout to confirm the exported model actually steers a soliton toward a fixed direction.
-
-Run:  .venv/bin/python scripts/export_demo_model_direction.py
+Export the trained steering-task DQN agent to ONNX for the browser demo
+(ONNX Runtime Web): the Q-network, the 48-soliton bank it was trained on, and
+the JS-side metadata needed to reproduce its obs/context. Verifies torch ==
+onnxruntime parity and runs a short greedy rollout as a sanity check.
 """
 
 import json
@@ -31,7 +14,7 @@ import torch.nn as nn
 from omegaconf import OmegaConf
 
 from rlca.automata.lenia import BatchedLeniaParams, Lenia
-from rlca.environment.lenia.lenia_env_time_velocity_v3 import LeniaEnvTimeVelocityV3
+from rlca.environment.lenia.lenia_env_steering import LeniaSteeringEnv
 from rlca.environment.utils.wrappers import FrameStack
 from rlca.nn.conditioned_unet import ConditionedUnet
 from rlca.utils.soliton_param_sampler import SolitonParamSampler
@@ -39,7 +22,7 @@ from rlca.utils.soliton_param_sampler import SolitonParamSampler
 # --------------------------------------------------------------------------------------
 # Paths
 # --------------------------------------------------------------------------------------
-RUN_DIR = "experiments/dqn_lenia_velocity__velocity_v3_quadrant_holdout__prompt-head"
+RUN_DIR = "experiments/steering-task"
 CKPT = os.path.join(RUN_DIR, "models", "model_step_850000.pth")
 CONFIG = os.path.join(RUN_DIR, "config.yaml")
 
@@ -65,7 +48,7 @@ params = BatchedLeniaParams(
 )
 automaton = Lenia(board_size=board_size, params=params, device=device)
 
-env = LeniaEnvTimeVelocityV3(
+env = LeniaSteeringEnv(
     automaton=automaton,
     batch_size=1,
     max_steps=cfg.env.max_steps,

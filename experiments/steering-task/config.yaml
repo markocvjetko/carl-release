@@ -1,11 +1,11 @@
-exp_name: velocity_v3_quadrant_holdout
+exp_name: steering_quadrant_holdout
 seed: 1
 torch_deterministic: false
 cuda: true
 dtype: float32
 use_wandb: true
 wandb_mode: online
-wandb_project_name: dqn_lenia_velocity
+wandb_project_name: dqn_lenia_steering
 wandb_entity: null
 wandb_group: quadrant_holdout
 save_model: true

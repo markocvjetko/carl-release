@@ -4,24 +4,14 @@ import json
 import torch
 
 from rlca.automata import Lenia, BatchedLeniaParams
-from rlca.environment.lenia.lenia_env_time_v3 import LeniaEnvTimev3
+from rlca.environment.lenia.lenia_env_mass import LeniaMassEnv
 from rlca.nn.conditioned_unet import ConditionedUnet
 from rlca.train.dqn_lenia_mass import DEFAULT_CONFIG
 
 
 def load_all_params(json_path, filter_quad4=True, R_override=None, dt=0.1, device=None):
-    """Load ALL params from JSON deterministically (no random sampling).
-
-    Args:
-        json_path: Path to JSON parameter file.
-        filter_quad4: If True, keep only quad4 kernels with k_size > 1.
-        R_override: If set, override R for all params.
-        dt: Time step.
-        device: Torch device.
-
-    Returns:
-        (BatchedLeniaParams, list[dict]) — batched params and raw param dicts.
-    """
+    """Load all params from JSON deterministically (no random sampling),
+    returning (BatchedLeniaParams, list[dict]) of batched + raw param dicts."""
     with open(json_path, 'r') as f:
         data = json.load(f)
     params_list = [item['params'] for item in data]
@@ -81,12 +71,12 @@ def make_automaton(board_size, params, device):
 
 def build_eval_env(cfg, automaton, batch_size, dtype,
                    action_radius_override=None, action_value_override=None):
-    """Build LeniaEnvTimev3 for evaluation, optionally overriding action config."""
+    """Build LeniaMassEnv for evaluation, optionally overriding action config."""
     action_radius = (action_radius_override if action_radius_override is not None
                      else cfg.env.action_radius)
     action_value = (action_value_override if action_value_override is not None
                     else list(cfg.env.action_value))
-    return LeniaEnvTimev3(
+    return LeniaMassEnv(
         automaton,
         max_steps=cfg.env.max_steps,
         batch_size=batch_size,

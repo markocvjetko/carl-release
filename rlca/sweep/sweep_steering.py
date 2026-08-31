@@ -1,16 +1,6 @@
 """
-Distributed hyperparameter sweep for DQN on Lenia velocity-direction task.
-
-Uses Optuna with JournalStorage for distributed optimization.
-Multiple SLURM array jobs can run this script concurrently,
-sharing progress via a journal file on the shared filesystem.
-
-Usage:
-    # Local test (single trial, short)
-    python -m rlca.sweep.sweep_velocity --n_trials 1
-
-    # Full sweep on cluster
-    sbatch slurm/sweep_velocity.sbatch
+Distributed hyperparameter sweep for the soliton steering task, using Optuna
+with JournalStorage so multiple SLURM array jobs can share progress concurrently.
 """
 
 import os
@@ -22,16 +12,16 @@ from optuna.storages import JournalStorage
 from optuna.storages.journal import JournalFileBackend
 from omegaconf import OmegaConf
 
-from rlca.train.dqn_lenia_velocity_v3 import train, DEFAULT_CONFIG
+from rlca.train.dqn_lenia_steering import train, DEFAULT_CONFIG
 from rlca.utils import paths
 
 # ============================================================================
 # CONFIGURATION
 # ============================================================================
 
-DEFAULT_STUDY_NAME = "velocity_sweep_v1"
+DEFAULT_STUDY_NAME = "steering_sweep_v1"
 DEFAULT_N_TRIALS = 10
-WANDB_PROJECT = "dqn_lenia_velocity_sweep"
+WANDB_PROJECT = "dqn_lenia_steering_sweep"
 
 
 # ============================================================================
@@ -42,7 +32,7 @@ def suggest_hyperparameters(trial: optuna.Trial, cfg):
     """
     Suggest hyperparameters for the trial and update cfg in-place.
 
-    Same ranges as the mass sweep that produced mass-best-run.
+    Same ranges as the mass sweep that produced the mass-task checkpoint.
 
     TIER 1 (High Impact): learning_rate, gamma, exploration_fraction, total_timesteps
     TIER 2 (Medium Impact): batch_size, tau, target_network_frequency, buffer_size
@@ -124,7 +114,7 @@ def objective(trial: optuna.Trial, config_path: str | None = None) -> float:
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Distributed hyperparameter sweep for DQN Lenia velocity-direction"
+        description="Distributed hyperparameter sweep for the Lenia soliton steering task"
     )
     default_journal_path = str(paths.SWEEPS_DIR / f"{DEFAULT_STUDY_NAME}_journal.log")
 

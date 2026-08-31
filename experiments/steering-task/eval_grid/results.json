@@ -1,5 +1,5 @@
 {
-  "run_dir": "/home/mcvjetko/phd/rlca/experiments/runs/dqn_lenia_velocity__velocity_v3_quadrant_holdout__prompt-head",
+  "run_dir": "experiments/steering-task",
   "checkpoint_step": 850000,
   "episodes_per_cell": 128,
   "batch_size": 8,

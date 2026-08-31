@@ -1,0 +1,23 @@
+# Steering multi-policy eval manifest.
+#
+# Currently one (policy, eval) pair: a single 2x2 generalisation grid
+# (train/holdout solitons × train/holdout quadrants) on the quadrant-holdout
+# steering run. Add additional policies (e.g. the full-circle baseline) as the
+# study expands.
+
+global_overrides: []
+
+evals:
+  - name: steering_grid
+    script: eval_steering
+    args:
+      - '--episodes'
+      - '64'
+      - '--save_videos'
+      - '3'
+
+policies:
+  - name: steering_task
+    run_dir: steering-task
+    checkpoint: 850000
+    label: "steering quadrant-holdout (step 850k)"

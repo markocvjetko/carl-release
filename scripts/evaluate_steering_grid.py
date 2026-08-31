@@ -1,30 +1,8 @@
 """
-2x2 generalisation-grid evaluation for a trained DQN velocity run.
-
-Loads a checkpoint from a run produced by ``rlca/train/dqn_lenia_velocity_v3.py``
-and evaluates the policy on the four cells of:
-
-    {train solitons, holdout solitons}  x  {train quadrants, holdout quadrants}
-
-The "train" split is whatever the run was trained on (read from the run's
-``config.yaml`` — ``lenia.holdout_solitons`` and ``env.allowed_quadrants``).
-For older runs that don't have those fields, you can provide them on the CLI.
-
-Outputs:
-    <run_dir>/eval_grid/results.json           - per-cell aggregated metrics
-    <run_dir>/eval_grid/results.md             - same, as a markdown table
-    <run_dir>/eval_grid/per_soliton.json       - per-soliton x per-quadrant-set metrics
-    <run_dir>/eval_grid/grid_heatmap.png       - 2x2 heatmap of mean cos_sim / return
-    <run_dir>/eval_grid/soliton_scatter.png    - (mu, sigma) scatter coloured by cos_sim
-    <run_dir>/eval_grid/cell_distributions.png - per-cell return & cos_sim distributions
-    <run_dir>/eval_grid/videos/...             - optional sample videos (--save-videos)
-
-Usage:
-    python scripts/evaluate_velocity_grid.py <run_dir>
-    python scripts/evaluate_velocity_grid.py <run_dir> --episodes 128 --save-videos 2
-    python scripts/evaluate_velocity_grid.py <run_dir> \\
-        --train-quadrants TL BR \\
-        --holdout-solitons rule34_mu0.1050_s0.0060_R18 rule32_mu0.4300_s0.0930_R18
+2x2 generalisation-grid evaluation for a trained DQN steering run (source of Fig 6):
+{train solitons, holdout solitons} x {train quadrants, holdout quadrants}, read
+from the run's config.yaml unless overridden on the CLI. Writes results into
+<run_dir>/eval_grid/.
 """
 
 import argparse
@@ -44,7 +22,7 @@ from matplotlib.colors import Normalize
 from omegaconf import OmegaConf
 
 from rlca.automata import Lenia, BatchedLeniaParams
-from rlca.environment.lenia.lenia_env_time_velocity_v3 import LeniaEnvTimeVelocityV3
+from rlca.environment.lenia.lenia_env_steering import LeniaSteeringEnv
 from rlca.environment.utils.wrappers import RecordEpisodeStats, RecordVideoWrapper, FrameStack
 from rlca.nn.conditioned_unet import ConditionedUnet
 from rlca.utils.soliton_param_sampler import SolitonParamSampler
@@ -59,7 +37,7 @@ ALL_QUADRANTS = ["TL", "TR", "BL", "BR"]
 
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("run_dir", type=str, help="Path to the velocity run directory")
+    p.add_argument("run_dir", type=str, help="Path to the steering run directory")
     p.add_argument("--model-step", type=int, default=None,
                    help="Model checkpoint step (default: latest in run_dir/models)")
     p.add_argument("--episodes", type=int, default=64,
@@ -162,7 +140,7 @@ class CellResult:
 
 def make_eval_env(cfg, automaton, dtype, batch_size, sampler, quadrants,
                   video_dir=None, video_freq=0):
-    base_env = LeniaEnvTimeVelocityV3(
+    base_env = LeniaSteeringEnv(
         automaton,
         max_steps=cfg.env.max_steps,
         batch_size=batch_size,
@@ -340,7 +318,7 @@ def run_single_soliton(
 ) -> dict:
     """Run n_episodes for a single soliton with given quadrants. Returns raw per-episode metrics."""
     # Build env WITHOUT the sampler — we'll inject soliton params manually
-    base_env = LeniaEnvTimeVelocityV3(
+    base_env = LeniaSteeringEnv(
         automaton,
         max_steps=cfg.env.max_steps,
         batch_size=batch_size,
@@ -756,7 +734,7 @@ def main():
 
     # Build env once to discover conditioning_dim, then load weights
     batch_size = args.batch_size or cfg.env.num_envs
-    probe_env = LeniaEnvTimeVelocityV3(
+    probe_env = LeniaSteeringEnv(
         automaton, batch_size=batch_size, max_steps=cfg.env.max_steps,
         action_radius=cfg.env.action_radius,
         action_value=list(cfg.env.action_value),

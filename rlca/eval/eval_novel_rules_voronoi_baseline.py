@@ -1,16 +1,8 @@
 #!/usr/bin/env python3
 """
-Open-loop Voronoi baseline for Novel Update Rules eval.
-
-Instead of an RL policy, initializes grids with random Voronoi patterns
-of controlled total mass, then runs free-running Lenia to check for solitons.
-Produces the same (mu, sigma) heatmaps as eval_novel_rules.py for comparison.
-
-Usage:
-    python eval_novel_rules_voronoi_baseline.py
-    python eval_novel_rules_voronoi_baseline.py --n_trials 64
-    python eval_novel_rules_voronoi_baseline.py --n_seeds_min 2 --n_seeds_max 10
-    python eval_novel_rules_voronoi_baseline.py --target_mass 200 350 500
+Open-loop Voronoi baseline for the novel-rules eval: no RL policy, just random
+Voronoi patterns of controlled mass left to free-running Lenia. Produces the
+same (mu, sigma) heatmaps as eval_novel_rules.py for comparison.
 """
 
 import os
@@ -58,26 +50,10 @@ def generate_voronoi_grid(H, W, n_seeds, rng):
 def voronoi_init_batch(B, H, W, target_mass, rng,
                        n_seeds_min=3, n_seeds_max=12,
                        center_frac=0.5):
-    """Create a batch of Voronoi-initialized grids with controlled total mass.
-
-    Each grid:
-      1. Random number of Voronoi seeds in [n_seeds_min, n_seeds_max].
-      2. Seeds placed within the central `center_frac` of the board.
-      3. Each region assigned a random intensity in [0.1, 1.0].
-      4. Pattern masked to the central region, then rescaled so
-         total mass == target_mass (clamped to [0, 1]).
-
-    Args:
-        B: batch size.
-        H, W: grid dimensions.
-        target_mass: desired total mass per grid.
-        rng: numpy Generator.
-        n_seeds_min, n_seeds_max: range for number of Voronoi seeds.
-        center_frac: fraction of board used for seed placement and masking.
-
-    Returns:
-        (B, 1, H, W) numpy float32 array.
-    """
+    """Batch of (B, 1, H, W) Voronoi-initialized grids: a random number of
+    seeds in [n_seeds_min, n_seeds_max] placed within the central
+    center_frac of the board, each region given a random intensity, then
+    masked and rescaled so total mass == target_mass."""
     grids = np.zeros((B, 1, H, W), dtype=np.float32)
 
     margin_h = int(H * (1 - center_frac) / 2)
@@ -322,7 +298,7 @@ def generate_baseline_plots(csv_path, output_dir, beta_str='', R=10.0):
 
 
 def main():
-    default_run_dir = EXPERIMENTS_DIR / 'mass-best-run' / 'runs' / 'dqn_lenia_mass__mass_best_run__fresh-parody'
+    default_run_dir = EXPERIMENTS_DIR / 'mass-task'
     default_config = str(default_run_dir / 'config.yaml')
     default_output = str(default_run_dir / 'eval_novel_rules_voronoi_baseline')
 

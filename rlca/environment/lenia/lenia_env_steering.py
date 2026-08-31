@@ -1,36 +1,30 @@
+import numpy as np
 import torch
 import torch.nn.functional as F
-import numpy as np
 
 from rlca import automata
 from rlca.environment import environment
-from rlca.utils import viz_style
-
+from rlca.utils import paths, viz_style
 
 # Sign of (dy, dx) for each quadrant under the env's image-coordinate
 # convention: row 0 is at the top, so dy<0 means "up", dx<0 means "left".
 _QUADRANT_SIGNS = {
     "TL": (-1.0, -1.0),  # up-left
-    "TR": (-1.0,  1.0),  # up-right
-    "BL": ( 1.0, -1.0),  # down-left
-    "BR": ( 1.0,  1.0),  # down-right
+    "TR": (-1.0, 1.0),  # up-right
+    "BL": (1.0, -1.0),  # down-left
+    "BR": (1.0, 1.0),  # down-right
 }
 
 
-class LeniaEnvTimeVelocityV3(environment.Environment):
+class LeniaSteeringEnv(environment.Environment):
     """
-    Lenia RL environment with time in context and multi-magnitude discrete actions.
-
     Reward is based on directional center-of-mass velocity over a sliding window
     of the last `window_size` frames. A random unit direction is sampled
     independently for each batch element at the start of every episode and
     exposed through the context vector.
 
     At each reset the environment samples update rules (and their paired initial
-    soliton states) from a ``SolitonParamSampler``, so the agent must generalise
-    across different Lenia dynamics.
-
-    Time is provided as a normalized value in the context vector rather than as a spatial channel.
+    soliton states) from a ``SolitonParamSampler``.
     """
 
     def __init__(
@@ -51,42 +45,11 @@ class LeniaEnvTimeVelocityV3(environment.Environment):
         allowed_quadrants=None,
     ):
         """
-        Args:
-            automaton: The Lenia automaton. Contains the update rules with which
-                the environment evolves inbetween actions.
-            batch_size: Number of parallel environments.
-            max_steps: Length of an episode.
-            action_radius: Radius of the action circle.
-            action_value: List of action magnitudes for discrete actions.
-            action_cost_range: Range used to sample per-env action cost
-                multiplier. No-op actions (value == 0) have zero cost.
-            action_cost_changes: If True, action cost increases linearly with
-                time from 0 to its sampled value over the episode.
-            window_size: Number of steps over which to measure directional
-                center-of-mass displacement (CoM_t - CoM_{t-window_size}).
-            mass_penalty_weight: Weight for the mass deviation penalty. The penalty
-                is scaled to match the magnitude of velocity reward.
-            dtype: Data type.
-            return_params: If True, Lenia parameters are returned in
-                obs["context"].
-            param_sampler: A ``SolitonParamSampler`` (or compatible object) whose
-                ``sample(n, dt, device)`` method returns
-                ``(BatchedLeniaParams, states_tensor)`` with
-                ``states_tensor`` of shape ``(n, 1, H, W)``.
-                When provided, each ``reset()`` resamples update rules and
-                initial states from this sampler.
-            biased_sample: If True, sample_action() biases positions toward
-                cells within one kernel radius of existing mass.
-                Falls back to uniform if no alive cells exist.
-            allowed_quadrants: Optional list restricting which quadrants of
-                the (dy, dx) plane the per-episode target direction may be
-                sampled from. Each entry is one of ``"TL"``, ``"TR"``,
-                ``"BL"``, ``"BR"`` under image coordinates (row 0 at top, so
-                ``dy<0`` is "up" and ``dx<0`` is "left"). When ``None``
-                (default), directions are sampled isotropically over the full
-                unit circle, matching the original behaviour. When set,
-                directions are still arc-uniform within the union of the
-                allowed quadrants.
+        param_sampler, if given, resamples update rules + initial soliton
+        states from a SolitonParamSampler on every reset(). allowed_quadrants
+        restricts the target direction to a subset of {"TL","TR","BL","BR"}
+        in image coordinates (row 0 at top, so dy<0 is "up"); None samples
+        isotropically over the full circle.
         """
 
         super().__init__(automaton, batch_size, max_steps)
@@ -133,10 +96,14 @@ class LeniaEnvTimeVelocityV3(environment.Environment):
         self.com_history = None
 
         # Precompute circle offsets for action application
-        y = torch.arange(-self.action_radius, self.action_radius + 1, device=self.device)
-        x = torch.arange(-self.action_radius, self.action_radius + 1, device=self.device)
+        y = torch.arange(
+            -self.action_radius, self.action_radius + 1, device=self.device
+        )
+        x = torch.arange(
+            -self.action_radius, self.action_radius + 1, device=self.device
+        )
         dy, dx = torch.meshgrid(y, x, indexing="ij")
-        mask = (dy**2 + dx**2 <= self.action_radius**2)
+        mask = dy**2 + dx**2 <= self.action_radius**2
         self.circle_dy = dy[mask]
         self.circle_dx = dx[mask]
 
@@ -226,27 +193,16 @@ class LeniaEnvTimeVelocityV3(environment.Environment):
         return context
 
     def _compute_center_of_mass(self, state):
-        """
-        Compute center of mass (CoM) of the batched state using circular
-        statistics to handle toroidal topology.
-
-        Maps coordinates to angles, computes weighted mean of sin/cos,
-        then recovers the mean angle via atan2.
-
-        Args:
-            state: Tensor of shape (B, 1, H, W)
-
-        Returns:
-            Tensor of shape (B, 2) with (mean_y, mean_x) in grid coordinates.
-        """
+        """Center of mass via circular statistics (angle -> weighted sin/cos ->
+        atan2), so it wraps correctly on the toroidal grid."""
         B, _, H, W = state.shape
         S = state.squeeze(1)  # (B, H, W)
         total = S.sum(dim=(1, 2), keepdim=True).clamp(min=1e-8)
         P = S / total  # Normalized probability distribution
 
         # Map grid coordinates to angles in [0, 2π)
-        theta_y = (2 * torch.pi * self.Y / H)  # (H, W)
-        theta_x = (2 * torch.pi * self.X / W)  # (H, W)
+        theta_y = 2 * torch.pi * self.Y / H  # (H, W)
+        theta_x = 2 * torch.pi * self.X / W  # (H, W)
 
         # Weighted mean of sin and cos for each dimension
         sin_y = (P * torch.sin(theta_y)).sum(dim=(1, 2))  # (B,)
@@ -269,16 +225,8 @@ class LeniaEnvTimeVelocityV3(environment.Environment):
         return torch.stack([mean_y, mean_x], dim=1)  # (B, 2)
 
     def _toroidal_displacement(self, com_new, com_old):
-        """
-        Compute the shortest displacement vector on a torus between two CoMs.
-
-        Args:
-            com_new: Tensor (B, 2) with (y, x) coordinates
-            com_old: Tensor (B, 2) with (y, x) coordinates
-
-        Returns:
-            Tensor (B, 2) displacement taking shortest path on torus.
-        """
+        """Shortest displacement between two CoMs on a torus (wraps around
+        the boundary instead of crossing the whole grid)."""
         H, W = self.automaton.board_size
         sizes = torch.tensor([H, W], device=com_new.device, dtype=com_new.dtype)
 
@@ -291,17 +239,8 @@ class LeniaEnvTimeVelocityV3(environment.Environment):
         return delta
 
     def _rotate_states(self, states):
-        """Apply a random rotation to each batch element independently.
-
-        Uses bilinear interpolation via ``affine_grid`` / ``grid_sample``
-        with zero-padding (rotated-out regions become 0).
-
-        Args:
-            states: Tensor of shape (B, 1, H, W).
-
-        Returns:
-            Rotated tensor of same shape.
-        """
+        """Random per-element rotation via affine_grid/grid_sample (bilinear,
+        zero-padded — rotated-out regions become 0)."""
         B = states.shape[0]
         angles = torch.rand(B, device=self.device, dtype=self.dtype) * (2 * torch.pi)
         cos_a = torch.cos(angles)
@@ -315,8 +254,9 @@ class LeniaEnvTimeVelocityV3(environment.Environment):
         theta[:, 1, 1] = cos_a
 
         grid = F.affine_grid(theta, states.size(), align_corners=False)
-        rotated = F.grid_sample(states, grid, mode='bilinear',
-                                padding_mode='zeros', align_corners=False)
+        rotated = F.grid_sample(
+            states, grid, mode="bilinear", padding_mode="zeros", align_corners=False
+        )
         return rotated
 
     def reset(self):
@@ -324,18 +264,17 @@ class LeniaEnvTimeVelocityV3(environment.Environment):
         # Resample Lenia params and initial states from the sampler
         if self.param_sampler is not None:
             new_params, init_states = self.param_sampler.sample(
-                n=self.batch_size, device=self.device,
+                n=self.batch_size,
+                device=self.device,
             )
             self.automaton.update_params(new_params)
         else:
             init_states = None
 
         # Sample action cost per environment
-        self.action_cost = (
-            self.action_cost_range[0]
-            + (self.action_cost_range[1] - self.action_cost_range[0])
-            * torch.rand(self.batch_size, device=self.device, dtype=self.dtype)
-        )
+        self.action_cost = self.action_cost_range[0] + (
+            self.action_cost_range[1] - self.action_cost_range[0]
+        ) * torch.rand(self.batch_size, device=self.device, dtype=self.dtype)
 
         # Sample random direction per environment (unit vector in R^2).
         # When allowed_quadrants is set, draw isotropically then fold into the
@@ -349,7 +288,10 @@ class LeniaEnvTimeVelocityV3(environment.Environment):
         if self.allowed_quadrants is not None:
             n_q = self._quadrant_signs.shape[0]
             q_idx = torch.randint(
-                0, n_q, (self.batch_size,), device=self.device,
+                0,
+                n_q,
+                (self.batch_size,),
+                device=self.device,
             )
             signs = self._quadrant_signs[q_idx]  # (B, 2)
             self.direction = unit_dir.abs() * signs
@@ -394,20 +336,9 @@ class LeniaEnvTimeVelocityV3(environment.Environment):
 
     def _compute_reward(self, state):
         """
-        Compute directional reward based on cosine similarity between CoM
-        displacement and the target direction, plus a mass deviation penalty.
-
-        Velocity reward: ``cos_sim * 3`` (range [-3, 3]).
-
-        Mass penalty: sqrt-compressed fractional deviation from initial mass.
-        ``-sqrt(|M - M0| / M0) * weight`` (range [-weight, 0]).
-        The sqrt compression amplifies the gradient near the target (where
-        it matters most) and saturates for large deviations, matching the
-        reward shape that trained well in the mass-targeting task.
-
-        Returns:
-            reward_core: Tensor (B,) total reward before action cost.
-            info_dict: Dict with detailed components.
+        Reward = cos_sim(CoM displacement, target direction) * 3, plus a
+        sqrt-compressed mass penalty -sqrt(|M - M0| / M0) * weight (same
+        shape as the mass-targeting task's reward, for a matching gradient).
         """
         com_old = self.com_history[:, 0, :].clone()  # (B, 2)
         com_t = self._compute_center_of_mass(state)  # (B, 2)
@@ -438,7 +369,9 @@ class LeniaEnvTimeVelocityV3(environment.Environment):
         current_mass = state.sum(dim=(1, 2, 3))  # (B,)
         mass_deviation = torch.abs(current_mass - self.target_mass)  # (B,)
         safe_target = self.target_mass.clamp(min=1e-8)
-        mass_penalty = -torch.sqrt(mass_deviation / safe_target) * self.mass_penalty_weight
+        mass_penalty = (
+            -torch.sqrt(mass_deviation / safe_target) * self.mass_penalty_weight
+        )
 
         reward_core = velocity_reward + mass_penalty
 
@@ -509,7 +442,9 @@ class LeniaEnvTimeVelocityV3(environment.Environment):
         target_cols = (col.unsqueeze(1) + dx.view(1, n_points)) % cols
 
         # Batch indices expanded to match (B, N_points)
-        batch_indices = torch.arange(batch_size, device=device).unsqueeze(1).expand(-1, n_points)
+        batch_indices = (
+            torch.arange(batch_size, device=device).unsqueeze(1).expand(-1, n_points)
+        )
 
         # Current values at all circle locations
         current_values = state[batch_indices, 0, target_rows, target_cols]
@@ -531,46 +466,43 @@ class LeniaEnvTimeVelocityV3(environment.Environment):
 
         if not self.biased_sample:
             return torch.randint(
-                0, num_action_types * grid_size,
-                (self.batch_size, 1), device=self.device,
+                0,
+                num_action_types * grid_size,
+                (self.batch_size, 1),
+                device=self.device,
             )
 
         # Biased sampling: positions within kernel radius R of any alive cell
         radius = int(self.automaton.params.R[0].item())
-        state_padded = F.pad(self.state, [radius] * 4, mode='circular')
-        alive_mask = F.max_pool2d(
-            state_padded.sum(dim=1, keepdim=True),
-            kernel_size=2 * radius + 1, stride=1,
-        ).squeeze(1) > 0  # (B, H, W)
+        state_padded = F.pad(self.state, [radius] * 4, mode="circular")
+        alive_mask = (
+            F.max_pool2d(
+                state_padded.sum(dim=1, keepdim=True),
+                kernel_size=2 * radius + 1,
+                stride=1,
+            ).squeeze(1)
+            > 0
+        )  # (B, H, W)
 
         probs = alive_mask.view(self.batch_size, -1).float()  # (B, grid_size)
         probs_sum = probs.sum(dim=1, keepdim=True)
-        empty = (probs_sum == 0)
+        empty = probs_sum == 0
         probs = torch.where(empty, torch.ones_like(probs), probs)
         probs = probs / probs.sum(dim=1, keepdim=True)
         action_coordinate = torch.multinomial(probs, num_samples=1)  # (B, 1)
 
         action_type = torch.randint(
-            0, num_action_types, (self.batch_size, 1), device=self.device,
+            0,
+            num_action_types,
+            (self.batch_size, 1),
+            device=self.device,
         )
         return action_type * grid_size + action_coordinate
 
     def render(self, return_first=True, render_scale: int = 1):
-        """Renders state via the shared viridis colormap with direction arrows
-        and action markers using the unified add/remove palette.
-
-        Visualizes:
-        - Light-blue arrow: target direction (from CoM)
-        - Orange arrow: current movement direction (from CoM)
-        - Green X + circle: action that added mass
-        - Red X + circle: action that removed mass
-        - No marker for no-op actions
-
-        Args:
-            render_scale: Nearest-neighbor upscale factor for the state so the
-                AA arrows and action markers render at high resolution on
-                top. Use >=4 for videos, 1 for training.
-        """
+        """Render state (viz_style palette) with a light-blue target-direction
+        arrow, orange current-movement arrow, and green/red add/remove
+        action markers. render_scale upscales for high-res video output."""
         scale = int(max(1, render_scale))
         raw = self.automaton.draw(self.state, return_first)
 
@@ -612,8 +544,11 @@ class LeniaEnvTimeVelocityV3(environment.Environment):
         if self.direction is not None:
             target_dir = self.direction[b].cpu().numpy()  # [y, x]
             viz_style.draw_arrow_aa(
-                image, com_y, com_x,
-                target_dir[0], target_dir[1],
+                image,
+                com_y,
+                com_x,
+                target_dir[0],
+                target_dir[1],
                 length=arrow_length,
                 color=viz_style.TARGET_COLOR,
                 thickness=arrow_thickness,
@@ -634,11 +569,14 @@ class LeniaEnvTimeVelocityV3(environment.Environment):
             elif delta[1] < -cols / 2:
                 delta[1] += cols
 
-            movement_norm = np.sqrt(delta[0]**2 + delta[1]**2)
+            movement_norm = np.sqrt(delta[0] ** 2 + delta[1] ** 2)
             if movement_norm > 1e-6:
                 viz_style.draw_arrow_aa(
-                    image, com_y, com_x,
-                    delta[0], delta[1],
+                    image,
+                    com_y,
+                    com_x,
+                    delta[0],
+                    delta[1],
                     length=arrow_length,
                     color=viz_style.CURRENT_COLOR,
                     thickness=arrow_thickness,
@@ -655,7 +593,9 @@ class LeniaEnvTimeVelocityV3(environment.Environment):
 
             if abs(action_val) >= 1e-6:
                 viz_style.draw_action_marker(
-                    image, row, col,
+                    image,
+                    row,
+                    col,
                     color=viz_style.action_color(action_val),
                     action_radius=self.action_radius * scale,
                     board_size=image.shape[:2],
@@ -665,9 +605,11 @@ class LeniaEnvTimeVelocityV3(environment.Environment):
 
 
 if __name__ == "__main__":
-    import matplotlib.pyplot as plt
     import time
+
     import imageio
+    import matplotlib.pyplot as plt
+
     from rlca.automata import BatchedLeniaParams
     from rlca.utils.soliton_param_sampler import SolitonParamSampler
 
@@ -684,9 +626,9 @@ if __name__ == "__main__":
     automaton = automata.Lenia(board_size=(128, 128), params=params, device=device)
 
     # Load soliton sampler (update path to your data directory)
-    sampler = SolitonParamSampler(data_dir="path/to/soliton_data")
+    sampler = SolitonParamSampler(data_dir=paths.DATA_DIR / "solitons_R18")
 
-    env = LeniaEnvTimeVelocityV3(
+    env = LeniaSteeringEnv(
         automaton,
         max_steps=500,
         batch_size=3,

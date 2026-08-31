@@ -10,7 +10,7 @@ class FiLMLayer(nn.Module):
     Applies affine transformation: output = gamma * features + beta
     where gamma and beta are generated from conditioning parameters.
 
-    If                                                      simple is True, the FiLM layer applies the same gamma and beta to all channels.
+    If "simple" is True, the FiLM layer applies the same gamma and beta to all channels.
     
     """
     def __init__(

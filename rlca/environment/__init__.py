@@ -2,9 +2,11 @@
 Envs.
 """
 
-from rlca.environment.lenia.lenia_env_time_v3 import LeniaEnvTimev3
+from rlca.environment.lenia.lenia_env_mass import LeniaMassEnv
+from rlca.environment.lenia.lenia_env_steering import LeniaSteeringEnv
 
 __all__ = [
-    "LeniaEnvTimev3",
+    "LeniaMassEnv",
+    "LeniaSteeringEnv",
 ]
 

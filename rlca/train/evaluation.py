@@ -1,27 +1,4 @@
-"""
-Evaluation utilities for DQN training.
-
-This module provides reusable evaluation functions that can be imported
-into different training scripts.
-
-Usage:
-    from rlca.train.evaluation import run_evaluation
-
-    # In training script
-    if global_step % eval_frequency == 0:
-        run_evaluation(
-            q_network=q_network,
-            automaton=automaton,
-            env_class=LeniaEnvTimev3,
-            env_kwargs={...},
-            eval_action_costs=[0.0, 0.1, 0.2],
-            eval_reward_targets=[0, 100, 200],
-            global_step=global_step,
-            writer=writer,
-            video_folder=video_folder,
-            ...
-        )
-"""
+"""Reusable evaluation-callback utilities for DQN training scripts."""
 
 import os
 import time
@@ -53,33 +30,8 @@ def run_evaluation(
     model_save_path: Optional[str] = None,
     num_envs: int = 16,
 ):
-    """
-    Run evaluation episodes across different action costs and reward targets.
-
-    This function:
-    - Creates evaluation environments with specified parameters
-    - Runs episodes and collects returns/actions
-    - Logs videos, scalars, and plots to tensorboard/wandb
-    - Optionally saves model checkpoints
-
-    Args:
-        q_network: The Q-network to evaluate
-        automaton: The cellular automaton (Lenia, GoL, etc.)
-        env_class: Environment class to instantiate (e.g., LeniaEnvTimev3)
-        env_kwargs: Keyword arguments for environment constructor
-        eval_action_costs: List of action costs to evaluate
-        eval_reward_targets: List of reward targets to evaluate
-        board_size: Tuple (rows, cols) for grid size
-        action_values: List of action values (for labeling)
-        global_step: Current training step (for logging)
-        writer: TensorBoard SummaryWriter
-        video_folder: Base folder for saving videos
-        frame_stack: Number of frames to stack (default 4)
-        use_wandb: Whether to log to Weights & Biases
-        save_model: Whether to save model checkpoint
-        model_save_path: Path template for saving models (must include {step})
-        num_envs: Number of parallel environments
-    """
+    """Run evaluation episodes across action costs and reward targets, logging
+    videos/scalars/plots to tensorboard/wandb and optionally saving a checkpoint."""
     print(f"Evaluating at step {global_step}...")
     q_network.eval()
 
@@ -275,22 +227,8 @@ def create_eval_callback(
     model_save_dir: Optional[str] = None,
     num_envs: int = 16,
 ) -> Callable:
-    """
-    Create an evaluation callback function that can be called during training.
-
-    This is a convenience function that pre-configures evaluation parameters
-    and returns a simple callback that only needs the q_network and global_step.
-
-    Usage:
-        eval_callback = create_eval_callback(...)
-
-        # In training loop
-        if global_step % eval_frequency == 0:
-            eval_callback(q_network, global_step)
-
-    Returns:
-        Callable that takes (q_network, global_step) and runs evaluation.
-    """
+    """Pre-configure run_evaluation() and return a callback(q_network,
+    global_step) for the training loop to call at each eval_frequency."""
     def callback(q_network: torch.nn.Module, global_step: int):
         model_save_path = None
         if save_model and model_save_dir:

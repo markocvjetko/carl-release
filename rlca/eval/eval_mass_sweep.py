@@ -1,17 +1,8 @@
 #!/usr/bin/env python3
 """
-Eval 1: Mass Target x Action Cost performance sweep.
-
-Sweeps reward_target and action_cost in a fine-grained grid, runs the DQN agent
-on ALL training update rules for each (RT, AC) pair, and produces 2D heatmaps
-of agent performance aggregated across update rules.
-
-Primary metric: mean over params of [mean over timesteps of |M_t - tau|].
-
-Usage:
-    python eval_mass_sweep.py
-    python eval_mass_sweep.py --rt_step 10 --ac_step 0.05   # coarse (dev)
-    python eval_mass_sweep.py --chunk_size 32                # limit GPU memory
+Eval 1: Mass Target x Action Cost sweep (source of Fig 2) — runs the DQN agent
+on all training update rules for each (reward_target, action_cost) pair and
+produces 2D heatmaps aggregated across rules.
 """
 
 import os
@@ -427,7 +418,7 @@ def generate_heatmaps(csv_path, output_dir, reward_targets, action_costs, cfg):
 
 
 def main():
-    default_run_dir = EXPERIMENTS_DIR / 'mass-best-run' / 'runs' / 'dqn_lenia_mass__mass_best_run__fresh-parody'
+    default_run_dir = EXPERIMENTS_DIR / 'mass-task'
     default_config = str(default_run_dir / 'config.yaml')
     default_ckpt = None
     models_dir = default_run_dir / 'models'

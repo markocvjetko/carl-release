@@ -1,4 +1,4 @@
-exp_name: mass_best_run
+exp_name: mass_task
 seed: 98
 torch_deterministic: false
 cuda: true
@@ -7,7 +7,7 @@ use_wandb: true
 wandb_mode: offline
 wandb_project_name: dqn_lenia_mass_sweep
 wandb_entity: null
-wandb_group: mass_best_run
+wandb_group: mass_task
 save_model: true
 record_train_video: false
 output_dir: null
@@ -21,7 +21,7 @@ lenia:
   s: 0.009
   betas:
   - 1.0
-  param_json_path: /home/mcvjetko/phd/rlca/data/lenia_params_diverse.json
+  param_json_path: data/lenia_params_diverse.json
   param_R_override: 10.0
   param_filter_quad4: true
 env:

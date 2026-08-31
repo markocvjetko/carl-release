@@ -1,29 +1,8 @@
 #!/usr/bin/env python3
 """
-Eval: Velocity generalisation grid.
-
-Mirrors the evaluation done during training for LeniaEnvTimeVelocityV3, plus
-the 2x2 generalisation grid:
-
-    {train solitons, holdout solitons} x {train quadrants, holdout quadrants}
-
-For each cell we run N episodes with the appropriate soliton pool and direction
-restriction, saving per-episode metrics, a few sample GIFs, and a summary heatmap.
-Train vs. holdout split is read from the run's config (cfg.env.allowed_quadrants
-and cfg.lenia.holdout_solitons); CLI flags can override.
-
-Outputs (under --output_dir):
-    results.csv          - one row per (cell, episode)
-    summary.csv          - one row per cell (aggregated metrics)
-    results.md           - same summary rendered as a markdown table
-    grid_heatmap.png     - 2x2 cos_sim / return / velocity reward
-    videos/<cell>/*.gif  - sample episode GIFs (unified palette via env.render)
-
-Usage:
-    python -m rlca.eval.eval_velocity \\
-        --checkpoint <run_dir>/models/model_step_800000.pth \\
-        --config     <run_dir>/config.yaml \\
-        --output_dir <run_dir>/eval_velocity
+Eval: Steering generalisation grid — {train, holdout solitons} x {train, holdout
+quadrants}, split read from the run's config unless overridden on the CLI. Writes
+per-episode/per-cell CSVs, a heatmap, and sample GIFs under --output_dir.
 """
 
 from __future__ import annotations
@@ -41,7 +20,7 @@ import matplotlib.pyplot as plt
 from omegaconf import OmegaConf
 
 from rlca.automata import Lenia, BatchedLeniaParams
-from rlca.environment.lenia.lenia_env_time_velocity_v3 import LeniaEnvTimeVelocityV3
+from rlca.environment.lenia.lenia_env_steering import LeniaSteeringEnv
 from rlca.environment.utils.wrappers import (
     RecordEpisodeStats, RecordVideoWrapper, FrameStack,
 )
@@ -100,7 +79,7 @@ def _build_q_network(cfg, conditioning_dim: int, device, dtype) -> ConditionedUn
 
 def _build_eval_env(cfg, automaton, dtype, batch_size, sampler, quadrants,
                     video_dir: Optional[str] = None, video_freq: int = 0):
-    base_env = LeniaEnvTimeVelocityV3(
+    base_env = LeniaSteeringEnv(
         automaton,
         max_steps=cfg.env.max_steps,
         batch_size=batch_size,
@@ -250,7 +229,7 @@ def _write_summary(cells: List[CellMetrics], out_dir: str, ckpt_path: str,
 
     # Markdown table
     lines = [
-        f"# Velocity generalisation grid",
+        f"# Steering generalisation grid",
         f"- Checkpoint: `{ckpt_path}`",
         f"- Train quadrants: `{train_quads}`",
         f"- Holdout quadrants: `{holdout_quads}`",
@@ -379,7 +358,7 @@ def main():
 
     # Probe env to learn conditioning dim
     batch_size = args.batch_size or cfg.env.num_envs
-    probe_env = LeniaEnvTimeVelocityV3(
+    probe_env = LeniaSteeringEnv(
         automaton, batch_size=batch_size, max_steps=cfg.env.max_steps,
         action_radius=cfg.env.action_radius,
         action_value=list(cfg.env.action_value),

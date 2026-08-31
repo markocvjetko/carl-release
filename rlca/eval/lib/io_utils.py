@@ -6,15 +6,8 @@ from omegaconf import OmegaConf
 
 
 def load_completed_keys(csv_path, key_columns):
-    """Load already-completed keys from a CSV file for resume support.
-
-    Args:
-        csv_path: Path to the CSV file.
-        key_columns: List of column names that form the unique key.
-
-    Returns:
-        set of tuples, each tuple is the key values for a completed row.
-    """
+    """Already-completed keys (set of tuples over key_columns) from a CSV
+    file, for resume support."""
     completed = set()
     if not os.path.exists(csv_path):
         return completed

@@ -1,13 +1,13 @@
 #!/bin/bash
-#SBATCH --job-name=mass_best_run
+#SBATCH --job-name=mass_task
 #SBATCH --account=imi@v100
 #SBATCH --partition=gpu_p13
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=10
 #SBATCH --hint=nomultithread
 #SBATCH --time=18:59:00
-#SBATCH --output=/lustre/fsn1/projects/rech/imi/uix29qp/rlca/experiments/mass-best-run/logs/mass_best_run.out
-#SBATCH --error=/lustre/fsn1/projects/rech/imi/uix29qp/rlca/experiments/mass-best-run/logs/mass_best_run.err
+#SBATCH --output=/lustre/fsn1/projects/rech/imi/uix29qp/rlca/experiments/mass-task-training/logs/mass_task.out
+#SBATCH --error=/lustre/fsn1/projects/rech/imi/uix29qp/rlca/experiments/mass-task-training/logs/mass_task.err
 
 # ── Environment ──────────────────────────────────────────────────────
 echo "Purging modules..."
@@ -21,7 +21,7 @@ conda activate rlca
 echo "conda activated"
 
 export RLCA_DATA_DIR="/lustre/fsn1/projects/rech/imi/uix29qp/rlca/data"
-export RLCA_EXPERIMENTS_DIR="/lustre/fsn1/projects/rech/imi/uix29qp/rlca/experiments/mass-best-run"
+export RLCA_EXPERIMENTS_DIR="/lustre/fsn1/projects/rech/imi/uix29qp/rlca/experiments/mass-task-training"
 
 
 mkdir -p "${RLCA_EXPERIMENTS_DIR}/logs"

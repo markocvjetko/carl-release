@@ -24,26 +24,10 @@ class EpisodeResult:
 
 
 def run_episode(env, policy_fn, q_network, cfg, frame_stack):
-    """Run one full episode on a pre-configured env.
-
-    The caller must have already called env.reset() and set
-    env.action_cost / env.reward_target / obs['context'] as needed.
-
-    Args:
-        env: LeniaEnvTimev3 instance (already reset, costs/targets set).
-        policy_fn: Callable(env, obs, frame_buf, q_network, cfg) -> actions (B, 1).
-        q_network: The Q-network (or None for model-free policies).
-        cfg: OmegaConf config.
-        frame_stack: Number of frames to stack (k).
-
-    Returns:
-        EpisodeResult with metrics from the episode.
-    """
+    """Run one full episode. Calls env.reset() itself; the caller is
+    responsible for re-applying action_cost/reward_target overrides
+    afterward, since reset() resamples them."""
     obs, _ = env.reset()
-    # Re-apply any overrides the caller set before this call
-    # (reset() resamples action_cost and reward_target, so the caller
-    #  should set them again after reset — but we accept obs from reset
-    #  and let the caller handle context recomputation)
 
     k = frame_stack
     frame_buf = obs['state'].repeat(1, k, 1, 1)
@@ -89,14 +73,7 @@ def run_episode(env, policy_fn, q_network, cfg, frame_stack):
 
 
 def _compute_com_batch(state):
-    """Compute center of mass for a batch of grids.
-
-    Args:
-        state: (B, 1, H, W) tensor.
-
-    Returns:
-        (B, 2) numpy array of [y, x] center of mass.
-    """
+    """Center of mass (y, x) for a batch of grids, as a (B, 2) numpy array."""
     grid = state[:, 0]  # (B, H, W)
     B, H, W = grid.shape
     mass = grid.sum(dim=(1, 2), keepdim=True).clamp(min=1e-10)  # (B, 1, 1)
@@ -110,36 +87,11 @@ def _compute_com_batch(state):
 def run_post_episode(env, n_post_steps, max_mass,
                      save_last_n_grids=0, track_com=False,
                      record_frame_skip=None):
-    """Run Lenia forward without agent actions and detect solitons.
-
-    Must be called immediately after an episode ends (uses env.state).
-
-    Soliton detection criterion: an element is a soliton iff its final mass
-    after `n_post_steps` of free-running Lenia is strictly positive and below
-    `max_mass`. Patterns that die out (mass → 0) or blow up (mass ≥ max_mass)
-    are rejected; everything else is accepted regardless of fluctuation
-    amplitude. Trailing-window statistics (e.g. mean soliton mass, COM speed)
-    are the caller's responsibility — this function returns the full
-    post_mass_trajectory and post_com arrays so callers can slice freely.
-
-    Args:
-        env: Environment whose .state holds the post-episode grid.
-        n_post_steps: Number of Lenia steps to simulate.
-        max_mass: Discard patterns whose final mass exceeds this.
-        save_last_n_grids: If > 0, save the last N grid frames as (B, H, W) arrays.
-            Ignored when record_frame_skip is set.
-        track_com: If True, track center of mass at each step.
-        record_frame_skip: If set, record every Nth frame from step 0 as (B, H, W)
-            arrays. Takes precedence over save_last_n_grids.
-
-    Returns:
-        (post_mass_trajectory, is_soliton, post_grids, post_com, final_state):
-            post_mass_trajectory: (n_post_steps, B) float32
-            is_soliton: (B,) bool
-            post_grids: list of (B, H, W) arrays or None
-            post_com: (n_post_steps, B, 2) float32 [y, x] or None
-            final_state: (B, H, W) float32
-    """
+    """Run Lenia forward without agent actions (must be called immediately
+    after an episode ends, uses env.state) and detect solitons: final mass
+    strictly positive and below max_mass after n_post_steps. Trailing-window
+    statistics are the caller's responsibility — this returns the full
+    post_mass_trajectory/post_com so callers can slice freely."""
     automaton = env.automaton
     state = env.state.clone()  # (B, 1, H, W)
     B = state.shape[0]
@@ -192,19 +144,10 @@ def run_episode_preconfigured(env, policy_fn, q_network, cfg, frame_stack,
                               track_com=False, post_reset_callback=None,
                               record_episode_grids=False,
                               record_frame_skip=None):
-    """Reset env, override action_cost/reward_target, run episode.
-
-    If soliton_check=True, also runs post-episode Lenia simulation and
-    fills is_soliton / post_mass_trajectory on the result. The soliton check
-    is a final-mass range test: `0 < mass_final < max_mass`. Any trailing
-    window statistics (size, speed) are the caller's responsibility — slice
-    `result.post_mass_trajectory` / `result.post_com` yourself.
-
-    post_reset_callback: optional callable(env) invoked after reset but before
-        the episode loop (e.g. to swap action radius after warm-up).
-    record_episode_grids: if True, record the grid state at each step as
-        (B, H, W) numpy arrays in result.episode_grids.
-    """
+    """Reset env, override action_cost/reward_target, run episode. If
+    soliton_check, also runs run_post_episode() and fills is_soliton /
+    post_mass_trajectory. post_reset_callback, if given, runs after reset
+    but before the episode loop (e.g. to swap action radius after warm-up)."""
     obs, _ = env.reset()
     if post_reset_callback is not None:
         post_reset_callback(env)

@@ -3,6 +3,8 @@ import torch.nn as nn
 from dataclasses import dataclass
 from typing import Literal
 
+from rlca.automata.automaton import Automaton
+
 # Compilation modes for torch.compile
 CompileMode = Literal["default", "reduce-overhead", "max-autotune", None]
 
@@ -56,21 +58,16 @@ class BatchedLeniaParams:
 
 
 def _quad_kernel_core(r: torch.Tensor) -> torch.Tensor:
-    """Quadratic kernel core function (quad4 in Bert Chan's implementation)."""
     return torch.pow(4 * r * (1 - r), 4)
 
 
-def _compute_chan_kernel(
+def _compute_kernel(
     k_size: int,
     betas,
     device: torch.device,
 ) -> torch.Tensor:
     """
-    Compute a Chan-style Lenia kernel on a square grid of size (k_size, k_size).
-
-    This is a minimal adaptation of the notebook implementation:
-    - Supports multiple beta rings
-    - Works directly on the provided device
+    Compute a Lenia kernel on a square grid of size (k_size, k_size).
     """
     xyrange = torch.linspace(-1, 1, k_size, device=device)
     x, y = torch.meshgrid(xyrange, xyrange, indexing="xy")
@@ -101,7 +98,7 @@ def _compute_chan_kernel(
     return K
 
 
-class Lenia(nn.Module):
+class Lenia(Automaton, nn.Module):
 
     def __init__(
         self,
@@ -142,18 +139,8 @@ class Lenia(nn.Module):
         )
 
     def init_state_random(self, batch_size=1, pattern_size=None):
-        """
-        Initialize state with random pattern inscribed in the center of the board.
-
-        Args:
-            batch_size (int): Number of states in the batch
-            pattern_size (tuple or int or None): Size (height, width) of the random pattern.
-                If None, fills the entire board.
-                If int, uses square of that size.
-                If tuple, interpreted as (h, w)
-        Returns:
-            torch.Tensor: State tensor of shape (batch_size, 1, H, W)
-        """
+        """Random pattern inscribed in the center of the board. pattern_size:
+        None fills the whole board, an int gives a square, a tuple is (h, w)."""
         H, W = self.board_size
 
         if pattern_size is None:
@@ -181,13 +168,7 @@ class Lenia(nn.Module):
 
 
     def step(self, state):
-        """
-        Args:
-            board: Tensor of shape (B, 1, H, W) or (1, H, W) - The current state
-
-        Returns:
-            Tensor of shape (B, 1, H, W) - Updated state after one Lenia step
-        """
+        """One Lenia update step: convolve, apply the growth function, clamp to [0, 1]."""
         board_fft = torch.fft.fft2(state)
 
         kernel_fft = self.kernel[:, None, :, :]  # (B, 1, H, W)
@@ -207,15 +188,13 @@ class Lenia(nn.Module):
         return result
 
     def _create_kernel(self, params: BatchedLeniaParams):
-        """Implementation of kernel creation using Chan-style duplicated cores.
-
+        """
         Each batch element can have its own variable-length beta vector.
         """
         B = params.dt.shape[0]
         device = self.device
 
         R_max = int(params.R.max().item())
-        # TODO CURRENTLY SMALLER KERNELS ARE INCREASED IN SIZE TO MATCH THE MAX SIZE KERNEL. FIX THIS.
         K = 2 * R_max + 1
 
         kernel_full = torch.zeros(
@@ -235,7 +214,7 @@ class Lenia(nn.Module):
         # Build a separate Chan-style kernel for each batch element
         for b in range(B):
             betas_b = params.betas[b]
-            base_kernel = _compute_chan_kernel(K, betas_b, device=device)  # (K, K)
+            base_kernel = _compute_kernel(K, betas_b, device=device)  # (K, K)
             kernel_full[b, start_row:end_row, start_col:end_col] = base_kernel
 
         kernel_fft = torch.fft.fft2(torch.fft.ifftshift(kernel_full, dim=(1, 2)))
@@ -256,131 +235,3 @@ class Lenia(nn.Module):
             return state.cpu().numpy().transpose(0, 2, 3, 1)
         else:
             return state.squeeze(0).cpu().numpy().transpose(1, 2, 0)
-
-
-if __name__ == "__main__":
-
-    import matplotlib.pyplot as plt
-    device = torch.device("cuda")
-    params = BatchedLeniaParams(
-        dt=torch.tensor([0.1, 0.1, 0.1], device=device),
-        R=torch.tensor([18.0, 18.0, 18.0], device=device),
-        m=torch.tensor([0.1, 0.105, 0.185], device=device),
-        s=torch.tensor([0.027, 0.006, 0.042], device=device),
-        betas=[
-            torch.tensor([1.0, 0.5, 0.4], device=device),
-            torch.tensor([1.0, 0.5, 0.4], device=device),
-            torch.tensor([0.5, 1.0], device=device),
-        ],
-    )
-    print(params.to_feature_vector())
-    print(params.to_feature_vector().shape)
-
-    lenia = Lenia(board_size=(100, 100), params=params, device=device)
-    state = lenia.init_state_random(batch_size=3, pattern_size=(70, 70))
-    import imageio
-    import numpy as np
-
-    frames = []
-    n_steps = 500
-    batch_size = state.shape[0]
-
-    for i in range(n_steps):
-        state = lenia.step(state)
-        print(state.shape)
-
-        # Joint figure with all batch elements
-        images = []
-        for b in range(batch_size):
-            img = lenia.draw(state[b])
-            if img.shape[-1] == 1:
-                img = img[..., 0]
-            images.append(img)
-        joint_img = np.concatenate(images, axis=1)
-
-        fig, ax = plt.subplots(figsize=(4 * batch_size, 4))
-        ax.imshow(joint_img, cmap='viridis')
-        ax.set_title(f"Batch 0-{batch_size-1}, Step {i}")
-        ax.axis("off")
-        fig.tight_layout()
-
-        # Convert figure to image for the video (backend-agnostic)
-        fig.canvas.draw()
-        width, height = fig.canvas.get_width_height()
-        frame = np.frombuffer(fig.canvas.buffer_rgba(), dtype=np.uint8).reshape(height, width, 4)[..., :3].copy()
-        frames.append(frame)
-        plt.close(fig)
-
-    # Save video
-    imageio.mimsave('joint_batch_evolution.mp4', frames, fps=50)
-    print("Saved video to joint_batch_evolution.mp4")
-#     import matplotlib.pyplot as plt
-#     import time
-#     import imageio
-#     import numpy as np
-
-#     # Set up initial state and parameters
-#     device = torch.device("cuda")
-#     batch_size = 32
-#     state = torch.zeros((batch_size, 1, 200, 200), device=device)
-#     # Create a random noise square of different size and location for each batch element
-#     for b in range(batch_size):
-#         # Random size between 20 and 60
-#         size = torch.randint(20, 61, (1,)).item()
-#         # Random top/left so that the square fits in 200x200
-#         top = torch.randint(0, 200 - size + 1, (1,)).item()
-#         left = torch.randint(0, 200 - size + 1, (1,)).item()
-#         state[b, :, top:top+size, left:left+size] = torch.rand((1, size, size), device=device)
-
-#     params = BatchedLeniaParams(
-#         dt=torch.tensor([0.1], device=device),
-#         R=torch.tensor([28], device=device),
-#         m=torch.tensor([0.165], device=device),
-#         s=torch.tensor([0.016], device=device),
-#         betas=[torch.tensor([1.0, 0.75, 0.25, 0.75], device=device)],
-#     )
-#     lenia = Lenia(
-#         board_size=(200, 200),
-#         params=params,
-#         device=device,
-#     )
-
-#     # test sps and create video
-#     n_steps = 500
-#     frames = []
-#     start_time = time.time()
-    
-#     print(f"Simulating {n_steps} steps...")
-#     for i in range(n_steps):
-#         state = lenia.step(state)
-        
-#         # Create frame every N steps to reduce video size
-#         if i % 5 == 0:  # Save every 10th frame
-#             fig = plt.figure(figsize=(12, 12))
-#             for j in range(min(batch_size, 64)):
-#                 plt.subplot(8, 8, j + 1)
-#                 plt.imshow(lenia.draw(state[j]))
-#                 plt.axis("off")
-#             plt.tight_layout()
-            
-#             # Convert figure to image
-#             fig.canvas.draw()
-#             frame = np.frombuffer(fig.canvas.buffer_rgba(), dtype=np.uint8)
-#             frame = frame.reshape(fig.canvas.get_width_height()[::-1] + (4,))
-#             frames.append(frame[:, :, :3])  # Remove alpha channel
-#             plt.close(fig)
-            
-#             if (i + 1) % 100 == 0:
-#                 print(f"  Step {i + 1}/{n_steps}")
-    
-#     elapsed_time = time.time() - start_time
-#     print(f"Time taken: {elapsed_time} seconds")
-#     # SPS = states processed per second (steps * batch_size / elapsed_time)
-#     print(f"SPS: {n_steps * batch_size / elapsed_time:.2f}")
-    
-#     # Save video
-#     video_path = "lenia_simulation.mp4"
-#     print(f"Saving video to {video_path}...")
-#     imageio.mimsave(video_path, frames, fps=30)
-#     print(f"Video saved successfully!")
-    

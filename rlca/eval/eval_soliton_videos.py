@@ -1,13 +1,8 @@
 #!/usr/bin/env python3
 """
-Soliton filter visualisation: run the agent across a grid of (RT, AC) pairs,
-apply the soliton filter, and save episode + post-episode videos into
-two folders (soliton / non_soliton) for qualitative inspection.
-
-Usage:
-    python eval_soliton_videos.py
-    python eval_soliton_videos.py --rt 100 150 175 200 --ac 0.0 0.05 0.10
-    python eval_soliton_videos.py --chunk_size 16   # limit GPU memory
+Soliton filter visualisation: run the agent across a grid of (RT, AC) pairs
+and save episode + post-episode videos into soliton/non_soliton folders for
+qualitative inspection.
 """
 
 import os
@@ -216,8 +211,7 @@ def run_eval(args):
 
 
 def main():
-    default_run_dir = (EXPERIMENTS_DIR / 'mass-best-run' / 'runs'
-                       / 'dqn_lenia_mass__mass_best_run__fresh-parody')
+    default_run_dir = (EXPERIMENTS_DIR / 'mass-task')
     default_config = str(default_run_dir / 'config.yaml')
     default_ckpt = None
     models_dir = default_run_dir / 'models'

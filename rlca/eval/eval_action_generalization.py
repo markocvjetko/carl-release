@@ -1,16 +1,8 @@
 #!/usr/bin/env python3
 """
-Eval 4: Action Configuration Generalization.
-
-Tests the DQN agent with different action_radius and action_value magnitudes.
-The model still outputs 3 channels (same architecture), but the physical effect
-of each action changes. The model is unaware of these changes (zero-shot transfer).
-
-Pattern: [+mag, -mag, 0.0] (symmetric).
-
-Usage:
-    python eval_action_generalization.py
-    python eval_action_generalization.py --action_radii 3 5 10 --action_magnitudes 0.1 0.3 0.5
+Eval 4: Action Configuration Generalization — tests the DQN agent zero-shot
+under action_radius/action_value magnitudes it wasn't trained with (same
+architecture, but the physical effect of each action changes).
 """
 
 import os
@@ -289,7 +281,7 @@ def generate_plots(csv_path, output_dir, action_radii, action_magnitudes,
 
 
 def main():
-    default_run_dir = EXPERIMENTS_DIR / 'mass-best-run' / 'runs' / 'dqn_lenia_mass__mass_best_run__fresh-parody'
+    default_run_dir = EXPERIMENTS_DIR / 'mass-task'
     default_config = str(default_run_dir / 'config.yaml')
     default_ckpt = None
     models_dir = default_run_dir / 'models'

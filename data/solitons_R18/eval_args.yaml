@@ -1,6 +1,6 @@
-config: /home/mcvjetko/phd/rlca/experiments/mass-best-run/runs/dqn_lenia_mass__mass_best_run__fresh-parody/config.yaml
-checkpoint: /home/mcvjetko/phd/rlca/experiments/mass-best-run/runs/dqn_lenia_mass__mass_best_run__fresh-parody/models/model_step_1800000.pth
-output_dir: /home/mcvjetko/phd/rlca/experiments/mass-best-run/runs/dqn_lenia_mass__mass_best_run__fresh-parody/harvested_solitons
+config: experiments/mass-task/config.yaml
+checkpoint: experiments/mass-task/models/model_step_1800000.pth
+output_dir: experiments/mass-task/harvested_solitons
 R: 18.0
 scale_actions: true
 scale_targets: true
