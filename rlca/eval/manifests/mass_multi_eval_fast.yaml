@@ -1,0 +1,801 @@
+# Multi-policy eval manifest (FAST variant — n_trials=1, n_post_steps=1000).
+#
+# Schema
+# ------
+# global_overrides: list[str]
+#     OmegaConf dotlist applied to every eval via the scripts' --overrides arg.
+#     Use this to rewrite absolute paths baked into saved configs (e.g. the
+#     lenia param JSON path on scratch vs local).
+#
+# evals: list of
+#     name:   short id (also the output subdir name). Must be unique.
+#     script: eval module name under rlca.eval (e.g. "eval_mass_sweep").
+#             The dispatcher invokes it as `python -m rlca.eval.<script>`.
+#     args:   flat list of CLI tokens forwarded to the script.
+#
+# policies: list of
+#     name:       id, used as output subdir
+#     run_dir:    abs path OR path relative to $RLCA_EXPERIMENTS_DIR
+#     checkpoint: "latest" | <int step> | <explicit filename>
+#     label:      pretty label for plots (optional, defaults to `name`)
+#
+# One slurm task = one (policy, eval) pair. Flat index = policy_idx * len(evals) + eval_idx.
+# Total tasks = len(policies) * len(evals). Update slurm/mass_multi_eval.sbatch's
+# `--array` range whenever you change counts.
+#
+# Standardized parameters (April 2026)
+# ------------------------------------
+# n_trials       = 16   everywhere
+# n_post_steps   = 5000 everywhere
+# max_mass       = 0.10 * H * W   (via --max_mass_frac)
+# Training conditions: R=10, board=64×64, action_radius=5
+
+global_overrides: []
+# For local testing (uncomment):
+#   - lenia.param_json_path=/home/mcvjetko/phd/rlca/data/lenia_params_diverse.json
+
+evals:
+  # ─── 4 base evals, all with videos on ───────────────────────────────
+  - name: mass_sweep
+    script: eval_mass_sweep
+    args: ['--check_solitons', '--save_soliton_videos',
+           '--n_trials', '1',
+           '--n_post_steps', '1000',
+           '--max_mass_frac', '0.10']
+
+  - name: unseen_radii
+    script: eval_unseen_radii
+    args: ['--check_solitons', '--chunk_size', '16',  # post_grids: 200*B*H²*4 blows RAM at large R; 16 keeps R=26 safe
+           '--scale_targets', '--scale_actions',
+           '--save_videos',
+           '--methods', 'dqn', 'mass_based_proximity_dz', 'noop',
+           '--n_trials', '1',
+           '--n_post_steps', '1000',
+           '--action_costs', '0.1',
+           '--max_mass_frac', '0.10']
+
+  - name: action_generalization
+    script: eval_action_generalization
+    args: ['--check_solitons', '--save_soliton_videos',
+           '--n_trials', '1',
+           '--n_post_steps', '1000',
+           '--reward_targets', '125',
+           '--max_mass_frac', '0.10']
+
+  - name: selforg
+    script: eval_selforg
+    args: ['--chunk_size', '256',
+           '--n_post_steps', '1000',
+           '--max_mass_frac', '0.10']
+    # selforg always records videos for detected stable patterns (no opt-in flag needed)
+
+  # ─── novel_rules: kernel β × radius R sweep ─────────────────────────
+  # Linear scaling from training (R=10, board=64², action_radius=5):
+  #   board = round(64 * R/10),  action_radius = round(5 * R/10)
+  #   RT scales ∝ (board/64)²:  base RT = [50, 100, 150, 200, 250]
+  #   max_mass = 0.10 * H * W  (auto via --max_mass_frac)
+  # Mu sweep:    [0.20, 0.40] step 0.01  → 21 values
+  # Sigma sweep: [0.02, 0.06] step 0.002 → 21 values  → 441 rules per variant
+  #
+  # 7 β variants × 3 radii = 21 novel_rules evals
+  # chunk_size tuned per R to keep B × H² within V100 32 GB budget:
+  #   R=10 (64²):  chunk=128 → B=2048
+  #   R=14 (90²):  chunk=64  → B=1024
+  #   R=18 (115²): chunk=32  → B=512
+
+  # ════════════════════ R = 10  (training R, 64×64) ═══════════════════
+  # board=64, action_radius=5, RT=[50,100,150,200,250]
+
+  - name: novel_rules_R10_k0_b1
+    script: eval_novel_rules
+    args: [
+      '--chunk_size', '128',
+      '--save_videos', '--save_episodes',
+      '--beta', '1.0',
+      '--R', '10.0',
+      '--grid_size', '64',
+      '--action_radius', '5',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--reward_target', '50', '100', '150', '200', '250',
+      '--action_cost', '0.1',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: novel_rules_R10_k1_b5_1_4
+    script: eval_novel_rules
+    args: [
+      '--chunk_size', '128',
+      '--save_videos', '--save_episodes',
+      '--beta', '0.5', '0.1', '0.4',
+      '--R', '10.0',
+      '--grid_size', '64',
+      '--action_radius', '5',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--reward_target', '50', '100', '150', '200', '250',
+      '--action_cost', '0.1',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: novel_rules_R10_k4_b2_4_1_5
+    script: eval_novel_rules
+    args: [
+      '--chunk_size', '128',
+      '--save_videos', '--save_episodes',
+      '--beta', '0.2', '0.4', '0.1', '0.5',
+      '--R', '10.0',
+      '--grid_size', '64',
+      '--action_radius', '5',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--reward_target', '50', '100', '150', '200', '250',
+      '--action_cost', '0.1',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: novel_rules_R10_k5_b8_2_5_2
+    script: eval_novel_rules
+    args: [
+      '--chunk_size', '128',
+      '--save_videos', '--save_episodes',
+      '--beta', '0.8', '0.2', '0.5', '0.2',
+      '--R', '10.0',
+      '--grid_size', '64',
+      '--action_radius', '5',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--reward_target', '50', '100', '150', '200', '250',
+      '--action_cost', '0.1',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: novel_rules_R10_k6_b1_5_4
+    script: eval_novel_rules
+    args: [
+      '--chunk_size', '128',
+      '--save_videos', '--save_episodes',
+      '--beta', '1.0', '0.5', '0.4',
+      '--R', '10.0',
+      '--grid_size', '64',
+      '--action_radius', '5',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--reward_target', '50', '100', '150', '200', '250',
+      '--action_cost', '0.1',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: novel_rules_R10_k7_b1_1
+    script: eval_novel_rules
+    args: [
+      '--chunk_size', '128',
+      '--save_videos', '--save_episodes',
+      '--beta', '1.0', '1.0',
+      '--R', '10.0',
+      '--grid_size', '64',
+      '--action_radius', '5',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--reward_target', '50', '100', '150', '200', '250',
+      '--action_cost', '0.1',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: novel_rules_R10_k8_b1_1_1
+    script: eval_novel_rules
+    args: [
+      '--chunk_size', '128',
+      '--save_videos', '--save_episodes',
+      '--beta', '1.0', '1.0', '1.0',
+      '--R', '10.0',
+      '--grid_size', '64',
+      '--action_radius', '5',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--reward_target', '50', '100', '150', '200', '250',
+      '--action_cost', '0.1',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  # ════════════════════ R = 14  (90×90) ═══════════════════════════════
+  # board=90, action_radius=7, RT=[100,200,300,400,500]
+
+  - name: novel_rules_R14_k0_b1
+    script: eval_novel_rules
+    args: [
+      '--chunk_size', '64',
+      '--save_videos', '--save_episodes',
+      '--beta', '1.0',
+      '--R', '14.0',
+      '--grid_size', '90',
+      '--action_radius', '7',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--reward_target', '100', '200', '300', '400', '500',
+      '--action_cost', '0.1',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: novel_rules_R14_k1_b5_1_4
+    script: eval_novel_rules
+    args: [
+      '--chunk_size', '64',
+      '--save_videos', '--save_episodes',
+      '--beta', '0.5', '0.1', '0.4',
+      '--R', '14.0',
+      '--grid_size', '90',
+      '--action_radius', '7',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--reward_target', '100', '200', '300', '400', '500',
+      '--action_cost', '0.1',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: novel_rules_R14_k4_b2_4_1_5
+    script: eval_novel_rules
+    args: [
+      '--chunk_size', '64',
+      '--save_videos', '--save_episodes',
+      '--beta', '0.2', '0.4', '0.1', '0.5',
+      '--R', '14.0',
+      '--grid_size', '90',
+      '--action_radius', '7',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--reward_target', '100', '200', '300', '400', '500',
+      '--action_cost', '0.1',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: novel_rules_R14_k5_b8_2_5_2
+    script: eval_novel_rules
+    args: [
+      '--chunk_size', '64',
+      '--save_videos', '--save_episodes',
+      '--beta', '0.8', '0.2', '0.5', '0.2',
+      '--R', '14.0',
+      '--grid_size', '90',
+      '--action_radius', '7',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--reward_target', '100', '200', '300', '400', '500',
+      '--action_cost', '0.1',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: novel_rules_R14_k6_b1_5_4
+    script: eval_novel_rules
+    args: [
+      '--chunk_size', '64',
+      '--save_videos', '--save_episodes',
+      '--beta', '1.0', '0.5', '0.4',
+      '--R', '14.0',
+      '--grid_size', '90',
+      '--action_radius', '7',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--reward_target', '100', '200', '300', '400', '500',
+      '--action_cost', '0.1',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: novel_rules_R14_k7_b1_1
+    script: eval_novel_rules
+    args: [
+      '--chunk_size', '64',
+      '--save_videos', '--save_episodes',
+      '--beta', '1.0', '1.0',
+      '--R', '14.0',
+      '--grid_size', '90',
+      '--action_radius', '7',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--reward_target', '100', '200', '300', '400', '500',
+      '--action_cost', '0.1',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: novel_rules_R14_k8_b1_1_1
+    script: eval_novel_rules
+    args: [
+      '--chunk_size', '64',
+      '--save_videos', '--save_episodes',
+      '--beta', '1.0', '1.0', '1.0',
+      '--R', '14.0',
+      '--grid_size', '90',
+      '--action_radius', '7',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--reward_target', '100', '200', '300', '400', '500',
+      '--action_cost', '0.1',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  # ════════════════════ R = 18  (115×115) ═════════════════════════════
+  # board=round(64*18/10)=115, action_radius=round(5*18/10)=9
+  # RT=[160,325,485,650,810] ≈ base×(115/64)²
+
+  - name: novel_rules_R18_k0_b1
+    script: eval_novel_rules
+    args: [
+      '--chunk_size', '32',
+      '--save_videos', '--save_episodes',
+      '--beta', '1.0',
+      '--R', '18.0',
+      '--grid_size', '115',
+      '--action_radius', '9',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--reward_target', '160', '325', '485', '650', '810',
+      '--action_cost', '0.1',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: novel_rules_R18_k1_b5_1_4
+    script: eval_novel_rules
+    args: [
+      '--chunk_size', '32',
+      '--save_videos', '--save_episodes',
+      '--beta', '0.5', '0.1', '0.4',
+      '--R', '18.0',
+      '--grid_size', '115',
+      '--action_radius', '9',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--reward_target', '160', '325', '485', '650', '810',
+      '--action_cost', '0.1',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: novel_rules_R18_k4_b2_4_1_5
+    script: eval_novel_rules
+    args: [
+      '--chunk_size', '32',
+      '--save_videos', '--save_episodes',
+      '--beta', '0.2', '0.4', '0.1', '0.5',
+      '--R', '18.0',
+      '--grid_size', '115',
+      '--action_radius', '9',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--reward_target', '160', '325', '485', '650', '810',
+      '--action_cost', '0.1',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: novel_rules_R18_k5_b8_2_5_2
+    script: eval_novel_rules
+    args: [
+      '--chunk_size', '32',
+      '--save_videos', '--save_episodes',
+      '--beta', '0.8', '0.2', '0.5', '0.2',
+      '--R', '18.0',
+      '--grid_size', '115',
+      '--action_radius', '9',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--reward_target', '160', '325', '485', '650', '810',
+      '--action_cost', '0.1',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: novel_rules_R18_k6_b1_5_4
+    script: eval_novel_rules
+    args: [
+      '--chunk_size', '32',
+      '--save_videos', '--save_episodes',
+      '--beta', '1.0', '0.5', '0.4',
+      '--R', '18.0',
+      '--grid_size', '115',
+      '--action_radius', '9',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--reward_target', '160', '325', '485', '650', '810',
+      '--action_cost', '0.1',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: novel_rules_R18_k7_b1_1
+    script: eval_novel_rules
+    args: [
+      '--chunk_size', '32',
+      '--save_videos', '--save_episodes',
+      '--beta', '1.0', '1.0',
+      '--R', '18.0',
+      '--grid_size', '115',
+      '--action_radius', '9',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--reward_target', '160', '325', '485', '650', '810',
+      '--action_cost', '0.1',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: novel_rules_R18_k8_b1_1_1
+    script: eval_novel_rules
+    args: [
+      '--chunk_size', '32',
+      '--save_videos', '--save_episodes',
+      '--beta', '1.0', '1.0', '1.0',
+      '--R', '18.0',
+      '--grid_size', '115',
+      '--action_radius', '9',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--reward_target', '160', '325', '485', '650', '810',
+      '--action_cost', '0.1',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  # ─── Voronoi open-loop baselines (one per kernel × R variant) ──────
+  # Same (mu, sigma, R, grid, soliton) params as the RL novel_rules evals.
+  # No agent — Voronoi patterns of controlled mass, then free-running Lenia.
+  # --checkpoint is accepted but ignored by the script.
+
+  # ── Voronoi R=10 ──
+  - name: voronoi_baseline_R10_k0_b1
+    script: eval_novel_rules_voronoi_baseline
+    args: [
+      '--chunk_size', '128',
+      '--beta', '1.0',
+      '--R', '10.0',
+      '--grid_size', '64',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--target_mass', '50', '100', '150', '200', '250',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: voronoi_baseline_R10_k1_b5_1_4
+    script: eval_novel_rules_voronoi_baseline
+    args: [
+      '--chunk_size', '128',
+      '--beta', '0.5', '0.1', '0.4',
+      '--R', '10.0',
+      '--grid_size', '64',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--target_mass', '50', '100', '150', '200', '250',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: voronoi_baseline_R10_k4_b2_4_1_5
+    script: eval_novel_rules_voronoi_baseline
+    args: [
+      '--chunk_size', '128',
+      '--beta', '0.2', '0.4', '0.1', '0.5',
+      '--R', '10.0',
+      '--grid_size', '64',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--target_mass', '50', '100', '150', '200', '250',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: voronoi_baseline_R10_k5_b8_2_5_2
+    script: eval_novel_rules_voronoi_baseline
+    args: [
+      '--chunk_size', '128',
+      '--beta', '0.8', '0.2', '0.5', '0.2',
+      '--R', '10.0',
+      '--grid_size', '64',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--target_mass', '50', '100', '150', '200', '250',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: voronoi_baseline_R10_k6_b1_5_4
+    script: eval_novel_rules_voronoi_baseline
+    args: [
+      '--chunk_size', '128',
+      '--beta', '1.0', '0.5', '0.4',
+      '--R', '10.0',
+      '--grid_size', '64',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--target_mass', '50', '100', '150', '200', '250',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: voronoi_baseline_R10_k7_b1_1
+    script: eval_novel_rules_voronoi_baseline
+    args: [
+      '--chunk_size', '128',
+      '--beta', '1.0', '1.0',
+      '--R', '10.0',
+      '--grid_size', '64',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--target_mass', '50', '100', '150', '200', '250',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: voronoi_baseline_R10_k8_b1_1_1
+    script: eval_novel_rules_voronoi_baseline
+    args: [
+      '--chunk_size', '128',
+      '--beta', '1.0', '1.0', '1.0',
+      '--R', '10.0',
+      '--grid_size', '64',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--target_mass', '50', '100', '150', '200', '250',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  # ── Voronoi R=14 ──
+  - name: voronoi_baseline_R14_k0_b1
+    script: eval_novel_rules_voronoi_baseline
+    args: [
+      '--chunk_size', '64',
+      '--beta', '1.0',
+      '--R', '14.0',
+      '--grid_size', '90',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--target_mass', '100', '200', '300', '400', '500',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: voronoi_baseline_R14_k1_b5_1_4
+    script: eval_novel_rules_voronoi_baseline
+    args: [
+      '--chunk_size', '64',
+      '--beta', '0.5', '0.1', '0.4',
+      '--R', '14.0',
+      '--grid_size', '90',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--target_mass', '100', '200', '300', '400', '500',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: voronoi_baseline_R14_k4_b2_4_1_5
+    script: eval_novel_rules_voronoi_baseline
+    args: [
+      '--chunk_size', '64',
+      '--beta', '0.2', '0.4', '0.1', '0.5',
+      '--R', '14.0',
+      '--grid_size', '90',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--target_mass', '100', '200', '300', '400', '500',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: voronoi_baseline_R14_k5_b8_2_5_2
+    script: eval_novel_rules_voronoi_baseline
+    args: [
+      '--chunk_size', '64',
+      '--beta', '0.8', '0.2', '0.5', '0.2',
+      '--R', '14.0',
+      '--grid_size', '90',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--target_mass', '100', '200', '300', '400', '500',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: voronoi_baseline_R14_k6_b1_5_4
+    script: eval_novel_rules_voronoi_baseline
+    args: [
+      '--chunk_size', '64',
+      '--beta', '1.0', '0.5', '0.4',
+      '--R', '14.0',
+      '--grid_size', '90',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--target_mass', '100', '200', '300', '400', '500',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: voronoi_baseline_R14_k7_b1_1
+    script: eval_novel_rules_voronoi_baseline
+    args: [
+      '--chunk_size', '64',
+      '--beta', '1.0', '1.0',
+      '--R', '14.0',
+      '--grid_size', '90',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--target_mass', '100', '200', '300', '400', '500',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: voronoi_baseline_R14_k8_b1_1_1
+    script: eval_novel_rules_voronoi_baseline
+    args: [
+      '--chunk_size', '64',
+      '--beta', '1.0', '1.0', '1.0',
+      '--R', '14.0',
+      '--grid_size', '90',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--target_mass', '100', '200', '300', '400', '500',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  # ── Voronoi R=18 ──
+  - name: voronoi_baseline_R18_k0_b1
+    script: eval_novel_rules_voronoi_baseline
+    args: [
+      '--chunk_size', '32',
+      '--beta', '1.0',
+      '--R', '18.0',
+      '--grid_size', '115',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--target_mass', '160', '325', '485', '650', '810',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: voronoi_baseline_R18_k1_b5_1_4
+    script: eval_novel_rules_voronoi_baseline
+    args: [
+      '--chunk_size', '32',
+      '--beta', '0.5', '0.1', '0.4',
+      '--R', '18.0',
+      '--grid_size', '115',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--target_mass', '160', '325', '485', '650', '810',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: voronoi_baseline_R18_k4_b2_4_1_5
+    script: eval_novel_rules_voronoi_baseline
+    args: [
+      '--chunk_size', '32',
+      '--beta', '0.2', '0.4', '0.1', '0.5',
+      '--R', '18.0',
+      '--grid_size', '115',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--target_mass', '160', '325', '485', '650', '810',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: voronoi_baseline_R18_k5_b8_2_5_2
+    script: eval_novel_rules_voronoi_baseline
+    args: [
+      '--chunk_size', '32',
+      '--beta', '0.8', '0.2', '0.5', '0.2',
+      '--R', '18.0',
+      '--grid_size', '115',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--target_mass', '160', '325', '485', '650', '810',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: voronoi_baseline_R18_k6_b1_5_4
+    script: eval_novel_rules_voronoi_baseline
+    args: [
+      '--chunk_size', '32',
+      '--beta', '1.0', '0.5', '0.4',
+      '--R', '18.0',
+      '--grid_size', '115',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--target_mass', '160', '325', '485', '650', '810',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: voronoi_baseline_R18_k7_b1_1
+    script: eval_novel_rules_voronoi_baseline
+    args: [
+      '--chunk_size', '32',
+      '--beta', '1.0', '1.0',
+      '--R', '18.0',
+      '--grid_size', '115',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--target_mass', '160', '325', '485', '650', '810',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+  - name: voronoi_baseline_R18_k8_b1_1_1
+    script: eval_novel_rules_voronoi_baseline
+    args: [
+      '--chunk_size', '32',
+      '--beta', '1.0', '1.0', '1.0',
+      '--R', '18.0',
+      '--grid_size', '115',
+      '--mu_min', '0.2', '--mu_max', '0.4', '--mu_step', '0.01',
+      '--sigma_min', '0.02', '--sigma_max', '0.06', '--sigma_step', '0.002',
+      '--target_mass', '160', '325', '485', '650', '810',
+      '--n_trials', '1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+policies:
+  - name: fresh_parody
+    run_dir: mass-best-run/runs/dqn_lenia_mass__mass_best_run__fresh-parody
+    checkpoint: latest
+    label: "fresh-parody (ref)"

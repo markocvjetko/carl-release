@@ -1,0 +1,97 @@
+exp_name: velocity_v3_quadrant_holdout
+seed: 1
+torch_deterministic: false
+cuda: true
+dtype: float32
+use_wandb: true
+wandb_mode: online
+wandb_project_name: dqn_lenia_velocity
+wandb_entity: null
+wandb_group: quadrant_holdout
+save_model: true
+output_dir: null
+lenia:
+  board_size:
+  - 115
+  - 115
+  dt: 0.1
+  R: 18.0
+  m: 0.135
+  s: 0.009
+  betas:
+  - 1.0
+  - 0.5
+  - 0.4
+  soliton_data_dir: data/solitons_R18
+  holdout_solitons:
+  - rule72_mu0.1650_s0.0200_R18
+  - rule19_mu0.1950_s0.0180_R18
+  - rule33_mu0.2100_s0.0250_R18
+  - rule58_mu0.2250_s0.0340_R18
+  - rule35_mu0.2300_s0.0210_R18
+  - rule83_mu0.2350_s0.0340_R18
+  - rule21_mu0.2400_s0.0240_R18
+  - rule46_mu0.2500_s0.0270_R18
+  - rule22_mu0.2650_s0.0310_R18
+  - rule23_mu0.2650_s0.0390_R18
+  - rule24_mu0.2700_s0.0350_R18
+  - rule47_mu0.2750_s0.0340_R18
+  - rule36_mu0.2800_s0.0270_R18
+  - rule67_mu0.2800_s0.0410_R18
+  - rule60_mu0.2850_s0.0520_R18
+  - rule25_mu0.2950_s0.0470_R18
+  - rule38_mu0.3050_s0.0450_R18
+  - rule26_mu0.3200_s0.0490_R18
+  - rule63_mu0.3200_s0.0660_R18
+  - rule49_mu0.3250_s0.0500_R18
+  - rule51_mu0.3450_s0.0560_R18
+  - rule50_mu0.3600_s0.0580_R18
+  - rule28_mu0.3650_s0.0710_R18
+  - rule32_mu0.4300_s0.0930_R18
+env:
+  max_steps: 200
+  num_envs: 8
+  action_radius: 7
+  action_value:
+  - 0.3
+  - -0.3
+  - 0.0
+  action_cost_range:
+  - 0.0
+  - 5.0
+  action_cost_changes: false
+  window_size: 4
+  mass_penalty_weight: 0.2
+  biased_sample: true
+  frame_stack: 4
+  allowed_quadrants:
+  - TL
+  - BR
+model:
+  encoder_channels:
+  - 16
+  - 32
+  - 64
+  conditioning_dim: 3
+  bottleneck_channels: 128
+  film_simple: false
+  film_dim: 64
+training:
+  total_timesteps: 1000000
+  learning_rate: 0.000103
+  buffer_size: 40000
+  buffer_device: cpu
+  gamma: 0.956
+  tau: 0.841
+  target_network_frequency: 4000
+  batch_size: 128
+  start_e: 1.0
+  end_e: 0.01
+  exploration_fraction: 0.3
+  learning_starts: 10000
+  train_frequency: 8
+  eval_frequency: 50000
+  eval_action_costs: null
+  max_grad_norm: 10.0
+  use_her: false
+  her_ratio: 0.8

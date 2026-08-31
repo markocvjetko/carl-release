@@ -1,0 +1,803 @@
+[
+  {
+    "params": {
+      "mu": 0.21,
+      "sigma": 0.025,
+      "beta": [
+        1.0,
+        0.5
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.407942,
+    "mass": 184.9134,
+    "npz_file": "rule33_mu0.2100_s0.0250_R18.npz",
+    "rule_idx": 33
+  },
+  {
+    "params": {
+      "mu": 0.165,
+      "sigma": 0.02,
+      "beta": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.952532,
+    "mass": 226.5617,
+    "npz_file": "rule72_mu0.1650_s0.0200_R18.npz",
+    "rule_idx": 72
+  },
+  {
+    "params": {
+      "mu": 0.195,
+      "sigma": 0.018,
+      "beta": [
+        1.0,
+        0.75,
+        0.25,
+        0.75
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.194387,
+    "mass": 227.2424,
+    "npz_file": "rule14_mu0.1950_s0.0180_R18.npz",
+    "rule_idx": 14
+  },
+  {
+    "params": {
+      "mu": 0.205,
+      "sigma": 0.025,
+      "beta": [
+        1.0,
+        0.5
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.438018,
+    "mass": 197.4749,
+    "npz_file": "rule20_mu0.2050_s0.0250_R18.npz",
+    "rule_idx": 20
+  },
+  {
+    "params": {
+      "mu": 0.295,
+      "sigma": 0.047,
+      "beta": [
+        1.0,
+        0.5
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.081389,
+    "mass": 241.0693,
+    "npz_file": "rule25_mu0.2950_s0.0470_R18.npz",
+    "rule_idx": 25
+  },
+  {
+    "params": {
+      "mu": 0.265,
+      "sigma": 0.033,
+      "beta": [
+        1.0,
+        0.5,
+        0.4
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.093576,
+    "mass": 271.0515,
+    "npz_file": "rule37_mu0.2650_s0.0330_R18.npz",
+    "rule_idx": 37
+  },
+  {
+    "params": {
+      "mu": 0.195,
+      "sigma": 0.018,
+      "beta": [
+        1.0,
+        0.5
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.566129,
+    "mass": 170.9987,
+    "npz_file": "rule19_mu0.1950_s0.0180_R18.npz",
+    "rule_idx": 19
+  },
+  {
+    "params": {
+      "mu": 0.265,
+      "sigma": 0.039,
+      "beta": [
+        1.0,
+        0.5
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.255382,
+    "mass": 228.0659,
+    "npz_file": "rule23_mu0.2650_s0.0390_R18.npz",
+    "rule_idx": 23
+  },
+  {
+    "params": {
+      "mu": 0.3,
+      "sigma": 0.036,
+      "beta": [
+        1.0,
+        0.5,
+        0.4
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.084668,
+    "mass": 251.2595,
+    "npz_file": "rule44_mu0.3000_s0.0360_R18.npz",
+    "rule_idx": 44
+  },
+  {
+    "params": {
+      "mu": 0.23,
+      "sigma": 0.035,
+      "beta": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.684086,
+    "mass": 298.4726,
+    "npz_file": "rule74_mu0.2300_s0.0350_R18.npz",
+    "rule_idx": 74
+  },
+  {
+    "params": {
+      "mu": 0.32,
+      "sigma": 0.056,
+      "beta": [
+        1.0,
+        0.75,
+        0.25,
+        0.75
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.087992,
+    "mass": 553.2878,
+    "npz_file": "rule7_mu0.3200_s0.0560_R18.npz",
+    "rule_idx": 7
+  },
+  {
+    "params": {
+      "mu": 0.245,
+      "sigma": 0.026,
+      "beta": [
+        1.0,
+        0.75,
+        0.25,
+        0.75
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.083409,
+    "mass": 272.5278,
+    "npz_file": "rule15_mu0.2450_s0.0260_R18.npz",
+    "rule_idx": 15
+  },
+  {
+    "params": {
+      "mu": 0.24,
+      "sigma": 0.024,
+      "beta": [
+        1.0,
+        0.5
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.311281,
+    "mass": 179.318,
+    "npz_file": "rule21_mu0.2400_s0.0240_R18.npz",
+    "rule_idx": 21
+  },
+  {
+    "params": {
+      "mu": 0.265,
+      "sigma": 0.031,
+      "beta": [
+        1.0,
+        0.5
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.080675,
+    "mass": 208.6227,
+    "npz_file": "rule22_mu0.2650_s0.0310_R18.npz",
+    "rule_idx": 22
+  },
+  {
+    "params": {
+      "mu": 0.355,
+      "sigma": 0.067,
+      "beta": [
+        1.0,
+        0.5
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.063772,
+    "mass": 313.1866,
+    "npz_file": "rule27_mu0.3550_s0.0670_R18.npz",
+    "rule_idx": 27
+  },
+  {
+    "params": {
+      "mu": 0.23,
+      "sigma": 0.021,
+      "beta": [
+        1.0,
+        0.5,
+        0.4
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.140799,
+    "mass": 184.0142,
+    "npz_file": "rule35_mu0.2300_s0.0210_R18.npz",
+    "rule_idx": 35
+  },
+  {
+    "params": {
+      "mu": 0.28,
+      "sigma": 0.027,
+      "beta": [
+        1.0,
+        0.5,
+        0.4
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.185395,
+    "mass": 229.9395,
+    "npz_file": "rule36_mu0.2800_s0.0270_R18.npz",
+    "rule_idx": 36
+  },
+  {
+    "params": {
+      "mu": 0.305,
+      "sigma": 0.045,
+      "beta": [
+        1.0,
+        0.5,
+        0.4
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.094448,
+    "mass": 304.7536,
+    "npz_file": "rule38_mu0.3050_s0.0450_R18.npz",
+    "rule_idx": 38
+  },
+  {
+    "params": {
+      "mu": 0.25,
+      "sigma": 0.027,
+      "beta": [
+        1.0,
+        0.5,
+        0.25
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.119742,
+    "mass": 205.944,
+    "npz_file": "rule46_mu0.2500_s0.0270_R18.npz",
+    "rule_idx": 46
+  },
+  {
+    "params": {
+      "mu": 0.275,
+      "sigma": 0.034,
+      "beta": [
+        1.0,
+        0.5,
+        0.25
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.297629,
+    "mass": 215.2863,
+    "npz_file": "rule47_mu0.2750_s0.0340_R18.npz",
+    "rule_idx": 47
+  },
+  {
+    "params": {
+      "mu": 0.325,
+      "sigma": 0.05,
+      "beta": [
+        1.0,
+        0.5,
+        0.25
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.113932,
+    "mass": 290.3504,
+    "npz_file": "rule49_mu0.3250_s0.0500_R18.npz",
+    "rule_idx": 49
+  },
+  {
+    "params": {
+      "mu": 0.345,
+      "sigma": 0.056,
+      "beta": [
+        1.0,
+        0.5,
+        0.25
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.080722,
+    "mass": 311.9607,
+    "npz_file": "rule51_mu0.3450_s0.0560_R18.npz",
+    "rule_idx": 51
+  },
+  {
+    "params": {
+      "mu": 0.36,
+      "sigma": 0.064,
+      "beta": [
+        1.0,
+        0.5,
+        0.25
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.069808,
+    "mass": 358.5162,
+    "npz_file": "rule52_mu0.3600_s0.0640_R18.npz",
+    "rule_idx": 52
+  },
+  {
+    "params": {
+      "mu": 0.235,
+      "sigma": 0.036,
+      "beta": [
+        0.5,
+        1.0
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.569654,
+    "mass": 292.9821,
+    "npz_file": "rule57_mu0.2350_s0.0360_R18.npz",
+    "rule_idx": 57
+  },
+  {
+    "params": {
+      "mu": 0.285,
+      "sigma": 0.061,
+      "beta": [
+        0.5,
+        1.0
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.057982,
+    "mass": 387.0995,
+    "npz_file": "rule61_mu0.2850_s0.0610_R18.npz",
+    "rule_idx": 61
+  },
+  {
+    "params": {
+      "mu": 0.305,
+      "sigma": 0.058,
+      "beta": [
+        0.5,
+        1.0
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.218617,
+    "mass": 398.6053,
+    "npz_file": "rule68_mu0.3050_s0.0580_R18.npz",
+    "rule_idx": 68
+  },
+  {
+    "params": {
+      "mu": 0.225,
+      "sigma": 0.025,
+      "beta": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.739367,
+    "mass": 331.8831,
+    "npz_file": "rule73_mu0.2250_s0.0250_R18.npz",
+    "rule_idx": 73
+  },
+  {
+    "params": {
+      "mu": 0.26,
+      "sigma": 0.042,
+      "beta": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.324813,
+    "mass": 353.7661,
+    "npz_file": "rule75_mu0.2600_s0.0420_R18.npz",
+    "rule_idx": 75
+  },
+  {
+    "params": {
+      "mu": 0.285,
+      "sigma": 0.029,
+      "beta": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.143473,
+    "mass": 339.4531,
+    "npz_file": "rule76_mu0.2850_s0.0290_R18.npz",
+    "rule_idx": 76
+  },
+  {
+    "params": {
+      "mu": 0.265,
+      "sigma": 0.043,
+      "beta": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.063013,
+    "mass": 354.3049,
+    "npz_file": "rule82_mu0.2650_s0.0430_R18.npz",
+    "rule_idx": 82
+  },
+  {
+    "params": {
+      "mu": 0.235,
+      "sigma": 0.034,
+      "beta": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.70767,
+    "mass": 297.6499,
+    "npz_file": "rule83_mu0.2350_s0.0340_R18.npz",
+    "rule_idx": 83
+  },
+  {
+    "params": {
+      "mu": 0.345,
+      "sigma": 0.053,
+      "beta": [
+        1.0,
+        0.5,
+        0.4
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.059135,
+    "mass": 333.1683,
+    "npz_file": "rule41_mu0.3450_s0.0530_R18.npz",
+    "rule_idx": 41
+  },
+  {
+    "params": {
+      "mu": 0.325,
+      "sigma": 0.045,
+      "beta": [
+        1.0,
+        0.5,
+        0.25
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.062177,
+    "mass": 244.7623,
+    "npz_file": "rule48_mu0.3250_s0.0450_R18.npz",
+    "rule_idx": 48
+  },
+  {
+    "params": {
+      "mu": 0.275,
+      "sigma": 0.045,
+      "beta": [
+        0.5,
+        1.0
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.091137,
+    "mass": 360.3624,
+    "npz_file": "rule55_mu0.2750_s0.0450_R18.npz",
+    "rule_idx": 55
+  },
+  {
+    "params": {
+      "mu": 0.225,
+      "sigma": 0.034,
+      "beta": [
+        0.5,
+        1.0
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.603776,
+    "mass": 407.186,
+    "npz_file": "rule58_mu0.2250_s0.0340_R18.npz",
+    "rule_idx": 58
+  },
+  {
+    "params": {
+      "mu": 0.285,
+      "sigma": 0.052,
+      "beta": [
+        0.5,
+        1.0
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.091915,
+    "mass": 346.0233,
+    "npz_file": "rule60_mu0.2850_s0.0520_R18.npz",
+    "rule_idx": 60
+  },
+  {
+    "params": {
+      "mu": 0.27,
+      "sigma": 0.048,
+      "beta": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.066464,
+    "mass": 366.5443,
+    "npz_file": "rule81_mu0.2700_s0.0480_R18.npz",
+    "rule_idx": 81
+  },
+  {
+    "params": {
+      "mu": 0.23,
+      "sigma": 0.015,
+      "beta": [
+        1.0,
+        0.75,
+        0.25,
+        0.75
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.307208,
+    "mass": 238.7288,
+    "npz_file": "rule1_mu0.2300_s0.0150_R18.npz",
+    "rule_idx": 1
+  },
+  {
+    "params": {
+      "mu": 0.28,
+      "sigma": 0.028,
+      "beta": [
+        1.0,
+        0.75,
+        0.25,
+        0.75
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.057845,
+    "mass": 302.1315,
+    "npz_file": "rule3_mu0.2800_s0.0280_R18.npz",
+    "rule_idx": 3
+  },
+  {
+    "params": {
+      "mu": 0.27,
+      "sigma": 0.035,
+      "beta": [
+        1.0,
+        0.5
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.158062,
+    "mass": 218.4676,
+    "npz_file": "rule24_mu0.2700_s0.0350_R18.npz",
+    "rule_idx": 24
+  },
+  {
+    "params": {
+      "mu": 0.365,
+      "sigma": 0.071,
+      "beta": [
+        1.0,
+        0.5
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.057507,
+    "mass": 329.1715,
+    "npz_file": "rule28_mu0.3650_s0.0710_R18.npz",
+    "rule_idx": 28
+  },
+  {
+    "params": {
+      "mu": 0.32,
+      "sigma": 0.066,
+      "beta": [
+        0.5,
+        1.0
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.100081,
+    "mass": 427.7007,
+    "npz_file": "rule63_mu0.3200_s0.0660_R18.npz",
+    "rule_idx": 63
+  },
+  {
+    "params": {
+      "mu": 0.32,
+      "sigma": 0.049,
+      "beta": [
+        1.0,
+        0.5
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.061667,
+    "mass": 256.1974,
+    "npz_file": "rule26_mu0.3200_s0.0490_R18.npz",
+    "rule_idx": 26
+  },
+  {
+    "params": {
+      "mu": 0.36,
+      "sigma": 0.058,
+      "beta": [
+        1.0,
+        0.5,
+        0.25
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.103179,
+    "mass": 299.3026,
+    "npz_file": "rule50_mu0.3600_s0.0580_R18.npz",
+    "rule_idx": 50
+  },
+  {
+    "params": {
+      "mu": 0.385,
+      "sigma": 0.067,
+      "beta": [
+        1.0,
+        0.5,
+        0.25
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.064972,
+    "mass": 342.4644,
+    "npz_file": "rule53_mu0.3850_s0.0670_R18.npz",
+    "rule_idx": 53
+  },
+  {
+    "params": {
+      "mu": 0.28,
+      "sigma": 0.041,
+      "beta": [
+        0.5,
+        1.0
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.951682,
+    "mass": 432.9727,
+    "npz_file": "rule67_mu0.2800_s0.0410_R18.npz",
+    "rule_idx": 67
+  },
+  {
+    "params": {
+      "mu": 0.43,
+      "sigma": 0.093,
+      "beta": [
+        1.0,
+        0.5
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.08255,
+    "mass": 474.1198,
+    "npz_file": "rule32_mu0.4300_s0.0930_R18.npz",
+    "rule_idx": 32
+  },
+  {
+    "params": {
+      "mu": 0.105,
+      "sigma": 0.006,
+      "beta": [
+        1.0,
+        0.5,
+        0.4
+      ],
+      "k_size": 36,
+      "func_k": "quad4"
+    },
+    "speed": 0.467702,
+    "mass": 106.4455,
+    "npz_file": "rule34_mu0.1050_s0.0060_R18.npz",
+    "rule_idx": 34
+  }
+]

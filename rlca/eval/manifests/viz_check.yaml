@@ -1,0 +1,55 @@
+# Lightweight viz-check manifest (MASS policy only). Validates the upgraded
+# smooth markers (X + enclosing circle, AA arrows, warm-stone walls)
+# end-to-end through every video-producing mass eval pipeline. Trial counts
+# and sweep grids are minimal — these runs are NOT meant for stats.
+#
+# Output root: experiments/all-eval-viz/results/<policy>/<eval>/
+# Tasks: 1 mass policy × 4 evals = 4 tasks.
+
+global_overrides: []
+
+evals:
+  - name: mass_sweep
+    script: eval_mass_sweep
+    args: [
+      '--check_solitons', '--save_soliton_videos',
+      '--rt_min', '50', '--rt_max', '250', '--rt_step', '50',
+      '--ac_min', '0.1', '--ac_max', '0.1', '--ac_step', '0.1',
+      '--n_trials', '4',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+      '--render_scale', '4',
+    ]
+
+  - name: unseen_radii
+    script: eval_unseen_radii
+    args: [
+      '--check_solitons', '--chunk_size', '8',
+      '--scale_targets', '--scale_actions',
+      '--save_videos',
+      '--methods', 'dqn',
+      '--radii', '10', '14', '18',
+      '--reward_targets', '125',
+      '--action_costs', '0.1',
+      '--n_trials', '4',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+    ]
+
+
+  - name: selforg
+    script: eval_selforg
+    args: [
+      '--chunk_size', '32',
+      '--reward_targets', '100', '200',
+      '--action_costs', '0.1',
+      '--n_post_steps', '1000',
+      '--max_mass_frac', '0.10',
+      '--render_scale', '4',
+    ]
+
+policies:
+  - name: fresh_parody
+    run_dir: mass-best-run/runs/dqn_lenia_mass__mass_best_run__fresh-parody
+    checkpoint: latest
+    label: "fresh-parody (ref)"

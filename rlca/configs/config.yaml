@@ -1,0 +1,64 @@
+# DQN Lenia Training Configuration
+# Usage: python rlca/dqn_lenia_cunet_yaml.py --config config.yaml
+
+# Main experiment settings
+exp_name: no_action_cost
+seed: 1
+torch_deterministic: false
+cuda: true
+dtype: float32
+save_model: true
+
+# Weights & Biases settings
+use_wandb: true
+wandb_mode: online
+wandb_project_name: dqn_lenia_cunet
+wandb_entity: null
+wandb_group: "2"
+
+# Lenia automaton configuration
+lenia:
+  board_size: [50, 50]
+  dt: 0.1
+  R: 7
+  m: 0.23
+  s: 0.029
+  betas: [1.0, 0.5]
+
+# Environment configuration
+env:
+  max_steps: 150
+  num_envs: 16
+  action_radius: 7
+  action_value: [0.3, -0.3, 0.0]
+  action_cost_range: [0.00, 0.2]
+  action_cost_changes: false
+  reward_target_range: [0, 350]
+
+# Model architecture configuration
+model:
+  # input_channels: 1 #this is inferred from the environment
+  # output_channels: 3 #this is inferred from the environment
+  encoder_channels: [32, 64, 128, 256]
+  conditioning_dim: 2
+  bottleneck_channels: 256
+  film_simple: false
+  film_dim: 64
+
+# Training hyperparameters
+training:
+  total_timesteps: 300000
+  learning_rate: 0.0002
+  buffer_size: 40000
+  gamma: 0.99
+  tau: 1.0
+  target_network_frequency: 4000
+  batch_size: 128
+  start_e: 1.0
+  end_e: 0.01
+  exploration_fraction: 0.4
+  learning_starts: 10000
+  train_frequency: 32
+  eval_frequency: 25000
+  eval_action_costs: [0.0, 0.05, 0.1, 0.2]
+  eval_reward_targets: [0, 50, 100, 200, 350]

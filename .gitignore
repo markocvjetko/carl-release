@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+wandb/
+demo_export/
+
+# regenerated eval output (large; regenerate via the commands in README)
+experiments/mass-multi-eval/

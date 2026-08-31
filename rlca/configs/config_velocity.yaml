@@ -1,0 +1,69 @@
+# DQN Lenia Velocity Training Configuration
+# Usage: python rlca/train/dqn_lenia_velocity_v3.py --config rlca/config_velocity.yaml
+
+# Main experiment settings
+exp_name: velocity_v3
+seed: 1
+torch_deterministic: false
+cuda: true
+dtype: float32
+save_model: true
+
+# Output directory for experiment results (models, videos, tensorboard logs)
+# Set to null for local runs (uses ./runs), or a path for cluster runs
+# Example cluster path: /scratch/mcvjetko/rlca_experiments
+output_dir: null
+
+# Weights & Biases settings
+use_wandb: true
+wandb_mode: online
+wandb_project_name: dqn_lenia_velocity
+wandb_entity: null
+wandb_group: "1"
+
+# Lenia automaton configuration
+lenia:
+  board_size: [64, 64]
+  dt: 0.1
+  R: 13.0
+  m: 0.155
+  s: 0.016
+  betas: [1.0]
+
+# Environment configuration
+env:
+  max_steps: 100
+  num_envs: 8
+  action_radius: 5
+  action_value: [0.2, 0.5, -0.2, -0.5, 0.0]
+  action_cost_range: [0.0, 0.0]
+  action_cost_changes: false
+  window_size: 5
+  frame_stack: 4
+
+# Model architecture configuration
+model:
+  encoder_channels: [32, 64, 128, 256]
+  conditioning_dim: 3  # direction_y, direction_x, action_cost
+  bottleneck_channels: 256
+  film_simple: false
+  film_dim: 64
+
+# Training hyperparameters
+training:
+  total_timesteps: 200000
+  learning_rate: 0.0002
+  buffer_size: 40000
+  buffer_device: cpu
+  gamma: 0.99
+  tau: 1.0
+  target_network_frequency: 4000
+  batch_size: 64
+  start_e: 1.0
+  end_e: 0.01
+  exploration_fraction: 0.4
+  learning_starts: 10000
+  train_frequency: 4
+  eval_frequency: 50000
+  eval_action_costs: [0.0, 0.05, 0.1]
+  max_grad_norm: 10.0

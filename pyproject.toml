@@ -1,0 +1,40 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "rlca"
+version = "0.1.0"
+description = "Using CA as environments for RL agents"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy",
+    "torch",
+    "gymnasium",
+    "matplotlib",
+    "opencv-python",
+    "tensorboard",
+    "wandb",
+    "optuna",
+    "tyro",
+    "ipykernel",
+    "pandas",
+    "seaborn",
+    "moviepy==1.0.3",
+    "pyrootutils",
+    "omegaconf",
+    "randomname",
+    "pygame",
+]
+
+[project.optional-dependencies]
+sweep = [
+    "optuna-dashboard",
+]
+dev = [
+    "gymnasium[atari]",
+    "ale-py",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["rlca"]

@@ -1,0 +1,23 @@
+# Velocity multi-policy eval manifest.
+#
+# Currently one (policy, eval) pair: a single 2x2 generalisation grid
+# (train/holdout solitons × train/holdout quadrants) on the quadrant-holdout
+# velocity run. Add additional policies (e.g. the full-circle baseline) as the
+# study expands.
+
+global_overrides: []
+
+evals:
+  - name: velocity_grid
+    script: eval_velocity
+    args:
+      - '--episodes'
+      - '64'
+      - '--save_videos'
+      - '3'
+
+policies:
+  - name: prompt_head_quadrant_holdout
+    run_dir: dqn_lenia_velocity__velocity_v3_quadrant_holdout__prompt-head
+    checkpoint: 850000
+    label: "velocity quadrant-holdout (step 850k)"

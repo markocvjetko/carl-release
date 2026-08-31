@@ -1,0 +1,24 @@
+config: /home/mcvjetko/phd/rlca/experiments/mass-best-run/runs/dqn_lenia_mass__mass_best_run__fresh-parody/config.yaml
+checkpoint: /home/mcvjetko/phd/rlca/experiments/mass-best-run/runs/dqn_lenia_mass__mass_best_run__fresh-parody/models/model_step_1800000.pth
+output_dir: /home/mcvjetko/phd/rlca/experiments/mass-best-run/runs/dqn_lenia_mass__mass_best_run__fresh-parody/harvested_solitons
+R: 18.0
+scale_actions: true
+scale_targets: true
+reward_targets:
+- 50
+- 100
+- 150
+- 200
+action_costs:
+- 0.0
+- 0.1
+- 0.2
+n_trials: 3
+n_post_steps: 1000
+stability_window: 500
+max_mass: 400.0
+min_speed: 0.05
+chunk_size: null
+no_deduplicate: false
+save_videos: true
+overrides: null
